@@ -428,14 +428,13 @@ body[data-page=card] #styleRail{position:absolute;top:50%;transform:translateY(-
 @media(max-width:800px){body[data-page=card] #styleRail{left:calc(50% + 190px)}#railItems{gap:8px}.railThumb canvas{width:47px;height:64px}}
 @media(max-width:600px){body[data-page=card] .showcase{grid-template-columns:minmax(0,1fr) 56px;gap:10px;padding-inline:0;width:100%;align-items:center}body[data-page=card] #styleRail{position:static;transform:none;grid-column:2;grid-row:1;margin-right:3px}body[data-page=card] #piece{grid-column:1;grid-row:1;max-width:320px}body[data-page=card] #cardCaption{grid-column:1/-1}.railThumb canvas{width:43px;height:58px}.railThumb{font-size:9px}.homeRankGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.homeRankHead{align-items:flex-start}.homeRankHead h2{font-size:25px}.homeRankHead p{font-size:12px}.homeJoin{font-size:12px;padding:9px}}
 
-/* Screenshot import and activity summary */
-#xFile[hidden],.insightHead[hidden]{display:none!important}
+/* Profile help and activity summary */
+.insightHead[hidden]{display:none!important}
 .shotActions,.insightHead{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
 .shotActions{margin:12px auto 6px}
 .shotActions button,.shotActions a,.shotNote button{font-size:14px;color:#d6d0e7;text-decoration:none;display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border-radius:14px}
 .shotActions button:first-child,.shotNote button{color:#d3ff80;background:#d3ff8010;border:1px solid #d3ff8033}
 .shotActions button:hover,.shotActions a:hover,.shotNote button:hover{background:#ffffff17}
-.shotActions svg{width:17px;height:17px}
 .insightHead{justify-content:space-between;margin-top:32px}
 .insightHead h1{font-size:clamp(34px,5vw,54px);letter-spacing:-.05em;margin:0}
 .insightHead p,.guide p,.shotNote p{font-size:15px;color:#bdb8ce;line-height:1.45;margin:6px 0}
@@ -445,12 +444,6 @@ body[data-page=insights] .grid.overview{margin-top:22px;align-items:start}
 #graph.noChart:has(.shotNote){height:auto;display:block;padding:18px;text-align:left}
 .shotNote b,.guide b{color:#faf9ff;font-size:17px}
 .shotNote button{margin-top:7px}
-.shotIntro{text-align:center}
-.shotPreview{width:100%;max-height:200px;object-fit:contain;background:#09090b;border-radius:12px;margin-top:12px}
-.shotFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
-dialog .shotFields label{margin:0;min-width:0;font-size:14px}
-dialog .shotFields input,dialog .shotFields select{width:100%;min-width:0;margin:4px 0 0;font-size:16px}
-#shotError{color:#ffa6a6}
 dialog small{display:block;line-height:1.45;margin:12px 0;color:#bab5c9}
 .guide{padding-left:22px}
 .guide li{margin:18px 0;padding-left:6px}
@@ -472,3 +465,5 @@ dialog small{display:block;line-height:1.45;margin:12px 0;color:#bab5c9}
 #stats:has(.shotMetrics) .metricTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 .shotRate{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #383341;padding:12px 2px 0;margin-top:12px;color:#c7c1d7;font-size:14px}
 .shotRate strong{font-size:20px;color:#d3ff80}
+#privacy button,#privacy #support{display:inline-flex;font-size:14px;color:#bbb6ce;padding:6px;background:none;text-decoration:none;margin:0}
+#privacy button:hover,#privacy #support:hover{color:var(--accent)}

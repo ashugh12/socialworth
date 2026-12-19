@@ -125,26 +125,29 @@ modal(esc(x.n)+' activity','<p><b>'+x.events.toLocaleString()+' interactions in 
 }
 async function refreshAll(){
 if(busy||state.demo)return
-let live=state.items.filter(x=>x.live),publicX=state.items.filter(x=>!x.shot&&structuredSocialPlatforms.has(x.n)&&(x.preview||x.reachOnly))
+let live=state.items.filter(x=>x.live),publicX=state.items.filter(x=>structuredSocialPlatforms.has(x.n)&&(x.preview||x.reachOnly))
 if(!live.length&&!publicX.length)return
 lastTry=Date.now();setBusy(true,'Refreshing public accounts…')
 let errors=[]
 for(let item of live){
 try{Object.assign(item,await readProfile(item))}catch(e){item.error=e.message;errors.push(item.n+' · '+e.message)}
 }
-for(const item of publicX){try{await importPublic(canonical(parseLink(item.u)))}catch(e){errors.push(item.n+' · Public scan unavailable')}}
+for(const item of publicX){try{
+ const message=await importPublic(canonical(parseLink(item.u)))
+ if(item.n==='X'&&!message?.startsWith('X \u00b7'))errors.push(message)
+}catch(e){errors.push(item.n+' · Public scan unavailable')}}
 render();setBusy(false,errors.length?'Showing last known data for failed checks. '+errors.join(' '):'Checked '+(live.length+publicX.length)+' public account'+(live.length+publicX.length===1?'':'s')+' at '+new Date().toLocaleTimeString())
 }
 function boot(){
 restorePages()
 $('#lookup').onsubmit=e=>{e.preventDefault();checkLink()}
 $('#url').onpaste=e=>{let str=e.clipboardData?.getData('text/plain')?.trim();if(str){e.preventDefault();$('#url').value=str;checkLink()}}
-function auto(){if(Date.now()-lastTry>1800000&&!document.hidden&&!dialog.open&&!state.demo&&state.items.some(x=>(!x.shot&&structuredSocialPlatforms.has(x.n)&&x.reachOnly&&Date.now()-Date.parse(x.checked)>1800000)||x.live&&(!x.scan||x.track===undefined||Date.now()-Date.parse(x.checked)>1800000)))refreshAll()}
+function auto(){if(Date.now()-lastTry>1800000&&!document.hidden&&!dialog.open&&!state.demo&&state.items.some(x=>(structuredSocialPlatforms.has(x.n)&&x.reachOnly&&Date.now()-Date.parse(x.checked)>1800000)||x.live&&(!x.scan||x.track===undefined||Date.now()-Date.parse(x.checked)>1800000)))refreshAll()}
 setInterval(auto,60000);document.addEventListener('visibilitychange',auto);auto()
 }
 function switchTab(on){showHistory=on;panel()}
 function panel(){
-let has=state.items.some(x=>x.live||!x.shot&&structuredSocialPlatforms.has(x.n)&&(x.preview||x.reachOnly))
+let has=state.items.some(x=>x.live||structuredSocialPlatforms.has(x.n)&&(x.preview||x.reachOnly))
 $('#refresh').hidden=!has
 $('#mine').textContent=state.demo?'Sample card':'My card'
 $('#eng').setAttribute('aria-pressed',!showHistory);$('#hist').setAttribute('aria-pressed',showHistory)

@@ -12,17 +12,17 @@ python3 -m http.server 8080 --directory web
 
 Open [localhost](http://localhost:8080/). The card, screenshot reader, Insights and Studio run in your browser. A separate Worker and D1 database power the optional leaderboard.
 
-1. Select **Add X screenshot** and choose or paste an English X Analytics screenshot. Include the period, impressions, likes, replies and reposts.
-2. Check the detected numbers, enter any missing handle or period and select **Update my card**.
-3. Open **Insights** for the breakdown or **Studio** to save a PNG or animated SVG.
+1. Paste a public X profile link into Card. Socialworth automatically requests a public screenshot from Thum.io and reads it locally with Tesseract.
+2. Open Insights to see sampled post views, likes, replies and reposts. If the capture is blocked or no recent posts are readable, the app reports the gap and preserves any previous estimate.
+3. Choose a style and save a PNG or animated SVG in Studio.
 
-Uploaded screenshots are processed locally with Tesseract. Only confirmed fields are saved in local storage. Public profile links can be sent to platform APIs, Thum.io and Jina Reader. Public page screenshots may be cached locally and by the provider. Rankings use a separate public profile lookup. Never submit private credentials.
+Public URLs can be sent to platform APIs, Thum.io and Jina Reader. Profile screenshots and estimates may be cached locally. The screenshot provider may cache public pages. The X card needs no account credentials or file upload.
 
 ## How estimates work
 
-The X Analytics calculation scales counts to seven days. Each reply and repost carries twice the weight of a like. The activity factor is the square root of weekly weighted actions divided by 300. The exposure factor uses the square root of weekly impressions divided by 10,000, falling back to post views if impressions are absent. With both available, the blend is 70% activity and 30% exposure. A sole factor gets full weight. Performance is capped at 2.5 times a $76 starting rate. The rate and weights are modeling assumptions. Inspect [the model](web/market.js) for package counts, overlap discounts and other platforms.
+The scanner checks the handle and publication date for visible posts from the last seven days. The X model gives 70% weight to interactions per post and 30% to views per post. Replies and reposts count twice as much as likes. The model scales the $76 starting rate by the performance factor, audience and active days. Additional accounts contribute a discounted amount to account for overlap. The coefficients are assumptions. See [the model](web/market.js).
 
-A profile link for X uses a screenshot of recent visible posts. The separate leaderboard only accepts public URLs and independently obtains activity. A single uploaded total cannot reconstruct historical days. The output estimates sponsorship potential and says nothing about assets, debts or actual income.
+Visible counts are snapshots, not complete account analytics or verified income. The leaderboard measures public profile URLs independently. Public capture availability depends on the provider and X layout.
 
 ## Build the optional leaderboard
 

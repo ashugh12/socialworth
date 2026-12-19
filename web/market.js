@@ -91,7 +91,7 @@ return {q,mid,low:mid*(1-spread),high:mid*(1+spread),broad,spread}
 function marketPanel(){
  const {q,mid,low,high}=portfolio(),topic=q.find(y=>y.topic)?.topic
  const count=state.items.length,measured=q.filter(y=>y.x.shot||y.x.live||xSample(y.x)).length
- const stateText=state.demo?'Sample estimate':q.some(y=>y.x.shot)?'Based on screenshot totals':state.items.some(x=>x.reachOnly||x.preview)?'Partial public data':'Public activity estimate'
+ const stateText=state.demo?'Sample estimate':q.some(y=>y.x.n==='X'&&xSample(y.x))?'Includes visible X posts':q.some(y=>y.x.shot)?'Based on saved totals':state.items.some(x=>x.reachOnly||x.preview)?'Partial public data':'Public activity estimate'
  const contributions=q.slice(0,4).map(({x,contribution})=>{
    const amount=contribution*(state.deals||1),share=mid>0?amount/mid*100:0,logo=icons[x.n]
    return '<div class="contribution"><span class="miniBrand">'+(logo?'<img src="icons/'+logo+'.svg" alt="">':esc(x.n[0]))+'</span><div><span>'+esc(x.n)+'</span><div class="shareTrack"><i style="width:'+share+'%"></i></div></div><b>'+money(amount)+'</b></div>'
@@ -107,21 +107,21 @@ modal('Market analysis','<div class="mainprice">'+(q.length?money(mid):'Insuffic
 function help(){
  modal('How to use Socialworth', `
  <ol class="guide">
- <li><b>Add a profile</b><p>Paste a public link on Card. For X, use a screenshot with labeled analytics totals.</p></li>
+ <li><b>Add a profile</b><p>Paste your public profile link. We capture X automatically.</p></li>
  <li><b>Check Insights</b><p>Review your activity and estimated monthly sponsorship value. A dash means data is missing.</p></li>
  <li><b>Save your card</b><p>Pick a style. Open Studio to save an image or animation.</p></li>
  </ol>
  <details><summary>How we estimate worth</summary>
  <p>We start with <a href="${reportLink}" target="_blank" rel="noopener">Collabstr rates</a> or a $154 fallback. The estimate is a pricing scenario, not personal wealth.</p>
- <p>X screenshots use weekly averages. Likes count once, replies and reposts twice. We compare actions with 300 and impressions (or views) with 10,000. We use the square root of each ratio, weighted 70% and 30% when both exist, capped at 2.5×.</p>
+ <p>For X, we use visible posts from the last seven days. Interactions count for 70% and post views for 30%. Replies and reposts count twice as much as likes. We adjust for followers and active days.</p>
  <p>Public samples use visible posts, audience and active days. Other profiles can include topic and project history. Additional accounts add 25% each, capped together at half the leading rate. Uncertainty ranges from ±30% to ±80%.</p></details>
- <details><summary>Where your data goes</summary><p>Uploaded images are read locally. Saved figures and history stay in your browser. Public links may go to Thum.io and, outside X, Jina Reader. The public leaderboard checks links separately.</p></details>
+ <details><summary>Where your data goes</summary><p>Screenshots are read in your browser. Public links may go to Thum.io and, outside X, Jina Reader. The public leaderboard checks links separately.</p></details>
  <button type="button" class="primary full" onclick="dialog.close();location.hash='card'">Go to card</button>`)
 }
 
 function platformSupport(){
  const groups=[
-  {title:'Public activity tested',tone:'good',rows:[['X','Screenshot only · use X Analytics for impressions'],['LinkedIn','Public posts, reactions and comments · varies by profile'],['YouTube','Subscribers and public video views'],['Threads','Likes, replies and reposts · partial'],['Bluesky','Followers, likes, replies, reposts and quotes'],['GitHub','Followers, repository stars, forks and activity']]},
+  {title:'Public activity tested',tone:'good',rows:[['X','Automatic screenshot · views, likes, replies and reposts'],['LinkedIn','Public posts, reactions and comments · varies by profile'],['YouTube','Subscribers and public video views'],['Threads','Likes, replies and reposts · partial'],['Bluesky','Followers, likes, replies, reposts and quotes'],['GitHub','Followers, repository stars, forks and activity']]},
   {title:'Public feed available',tone:'good',rows:[['GitLab','Projects, stars, forks and repository events'],['Mastodon','Followers, favourites, boosts and replies'],['DEV Community','Article reactions and comments']]},
   {title:'Limited public data',tone:'limited',rows:[['TikTok','Followers and lifetime likes · recent views unavailable'],['Instagram','Public follower count when visible · login may be required'],['Reddit','Public posts when accessible · tested profile restricted']]},
   {title:'Preview only',tone:'neutral',rows:[['Facebook','Public image preview'],['Other supported URLs','Public page screenshot and available profile images']]}

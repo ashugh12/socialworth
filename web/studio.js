@@ -201,7 +201,7 @@ function cardData(){
  const platforms=[...accounts.values()].sort((a,b)=>Number(b.available)-Number(a.available)||b.amount-a.amount)
  return {id:Number.isInteger(state.finish)&&state.finish>=0&&state.finish<looks.length?state.finish:0,
    currency:state.currency,name:state.name||'My profile',price:onlyPreview()||!state.items.length?'—':money(estimate.mid),
-   shot:state.items.some(x=>x.shot),partial:state.items.some(x=>x.reachOnly||x.preview),transparent:!!state.transparentCard,platforms,cropX:state.cropX??50,cropY:state.cropY??38,zoom:state.zoom||100,
+   shot:state.items.some(x=>x.shot||(x.n==='X'&&xSample(x))),partial:state.items.some(x=>x.reachOnly||x.preview),transparent:!!state.transparentCard,platforms,cropX:state.cropX??50,cropY:state.cropY??38,zoom:state.zoom||100,
    amounts:platforms.map(p=>p.available?money(p.amount):'—')}
 }
 let wordmarkImage

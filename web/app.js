@@ -47,7 +47,7 @@ let x=state.items[i]||prefill||{n:'Instagram',u:'',a:'',e:''},known=Object.hasOw
 modal(i!=null?'Edit platform':'Add platform',(prefill?'<p>Public sync is unavailable for this site. Enter your own figures below.</p>':'')+'<label>Platform<select name="platform">'+Object.keys(icons).sort().map(n=>'<option '+(n===(known?x.n:'Other')?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+field('Platform name','custom',known?'':x.n,'maxlength="25" pattern=".*\\S.*"')+field('Profile URL','url',x.u,'placeholder="https://..." maxlength="1000"')+field('Audience (followers or subscribers)','aud',x.a,'type="number" min="0" max="10000000000"')+field('Engagement rate (%)','eng',x.e,'type="number" min="0" max="100" step="any"')+(i!=null?'<p><button type="button" class="danger" onclick="removeItem('+i+')">Remove platform</button></p>':''),d=>{
 let u;try{u=new URL(/^https?:\/\//i.test(d.url)?d.url:'https://'+d.url.trim());if(!u.hostname.includes('.')||u.username||u.password||!['http:','https:'].includes(u.protocol))throw Error()}catch{return invalid('Enter a valid profile URL.')}
 if(d.platform==='X'||/^(www\.)?(x|twitter)\.com$/i.test(u.hostname)){
-  return invalid('Use Add X screenshot on the Card page.')
+  return invalid('Paste your X profile link on Card to scan it automatically.')
 }
 if(state.demo&&i==null)fresh(u.pathname.split("/").filter(Boolean).pop()||u.hostname);if(state.items.some((y,j)=>j!==i&&y.u===u.href))return invalid('This link is already listed.')
 state.items[i??state.items.length]={n:d.custom?.trim()||d.platform,u:u.href,a:+d.aud,e:+d.eng};$('#filter input').value=''
@@ -68,7 +68,7 @@ return {k,date:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),label
 }
 if(!state.demo)for(const item of state.items){
  if(item.n==='X' && item.reachOnly && !item.shot && (item.xSource!=='Screenshot OCR' || !xSample(item))){
-   Object.assign(item,{preview:true,reachOnly:false,xRows:[],a:null,scope:'Add an X Analytics screenshot to update this account.'})
+   Object.assign(item,{preview:true,reachOnly:false,xRows:[],a:null,scope:'Paste your X link to refresh this account.'})
  }
 }
 if(state.demo&&!state.log)state.log=Object.fromEntries(days().map(({k},i)=>[k,[1320,1940,1480,2680,2140,3460,2560][i]]))
@@ -105,6 +105,7 @@ function analytics(){
    stats=metrics.map(k=>[metricLabel(item.n,k),displayMetric(sample[k])])
    if(item.n==='X'&&sample.views>0)stats.push(['Engagement rate',(sample.events/sample.views*100).toFixed(1)+'%'])
    source='Last 7 days · '+sample.posts+' observed '+(item.n==='YouTube'?'videos':'posts')+' · Partial'
+   if(item.n==='X')source='Automatic screenshot · '+sample.posts+' visible '+(sample.posts===1?'post':'posts')+' from the last 7 days'
    countMap=sample.counts;available=sample.hasActions
    hasViews=sample.views!=null
    for(const post of item.xRows||[]){

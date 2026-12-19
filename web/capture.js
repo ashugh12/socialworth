@@ -7,6 +7,7 @@ if(u.protocol!=='https:'||u.username||u.password||u.port||!parts.length||parts.s
 let n=providers[host]||publicSites[host]
 let pattern={LinkedIn:/^(in|company)\/[\w.-]+$/,Reddit:/^(user|u)\/[\w.-]+$/,YouTube:/^(@[\w.-]+|(channel|c|user)\/[\w.-]+)$/,Bluesky:/^profile\/[\w.-]+$/,Codeforces:/^profile\/[\w.-]+$/,LeetCode:/^(u\/)?[\w.-]+$/,CodeChef:/^users\/[\w.-]+$/,Spotify:/^(artist|user)\/[\w.-]+$/,Strava:/^athletes\/\d+$/,Flickr:/^people\/[\w.-]+$/,'Stack Overflow':/^users\/\d+(\/[\w.-]+)?$/}[n]||/^@?[\w.-]+$/
 if(n==='X'&&!/^@?[a-zA-Z0-9_]{1,15}$/.test(parts[0]))return null
+if(n==='X' && /^(i|intent|compose|hashtag|share|notifications|home|explore|settings|messages)$/i.test(parts[0].replace(/^@/,'')))return null
 if(!pattern.test(parts.join('/'))||/^(login|account|signup|logout|signin|reset|oauth|auth|settings|invitations?|token|messages|api|callback|search|notifications|direct|feed|home|explore)$/i.test(parts[0]))return null
 return {...item,n,u:'https://'+(n==='X'?'x.com':host)+'/'+(n==='X'?parts[0].replace(/^@/,''):parts.join('/')),id:item.id||parts.at(-1).replace(/^@/,'')}
 }
@@ -75,12 +76,12 @@ async function capturePage(x){
 let url=x.u
 if(pending.has(url))return pending.get(url)
 let capture=async()=>{
-let cached=await snapshotStore('get',url).catch(()=>null)
+let cached=x.n==='X'?null:await snapshotStore('get',url).catch(()=>null)
 if(cached&&!cached.unreadable&&(!structuredSocialPlatforms.has(x.n)||cached.reader===6&&cached.xRows&&Date.now()-cached.at<900000)&&Date.now()-cached.at<3600000)return cached
 let structuredTask=x.n!=='X'&&structuredSocialPlatforms.has(x.n)?readPublicSocial(x).catch(()=>null):Promise.resolve(null)
 let imageTask=(async()=>{
  if(['Reddit','Instagram'].includes(x.n)){const parsed=await structuredTask;if(!parsed||parsed.blocked)return null}
- let r=await fetch('https://image.thum.io/get/width/1200/'+(x.n==='X'?'fullpage':'crop/860')+'/maxAge/1/noanimate/'+url,{referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(40000)})
+ let r=await fetch('https://image.thum.io/get/width/1200/'+(x.n==='X'?'fullpage':'crop/860')+'/maxAge/1/noanimate/'+url,{cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(40000)})
  if(!r.ok||!r.headers.get('content-type')?.startsWith('image/'))throw Error('Snapshot unavailable')
  let blob=await r.blob()
  if(blob.size>8000000||blob.size<2000)throw Error('Snapshot unavailable')
@@ -91,13 +92,13 @@ let blob=await imageTask
 let parsed=structured&&(structured.blocked||structured.xRows?.length||structured.audience!=null||structured.latestPosts?.length)?structured:blob?await readWindow(blob,x).catch(()=>({unreadable:true})):structured||{failed:true}
 if(x.n==='X'){
   parsed.source='Screenshot OCR'
-  if(!parsed.xRows?.length) parsed.note='No recent post counts visible. Add an X Analytics screenshot.'
+  if(!parsed.xRows?.length) parsed.note='X didn’t show enough recent posts to estimate a value.'
 }
 if(structured?.audience!=null&&parsed.audience==null)parsed.audience=structured.audience
 if(structured?.xRows?.length&&cached?.source==='Jina Reader')parsed.xRows=retainPublicPosts(cached.xRows||[],parsed.xRows)
 if(x.n==='Instagram'&&!structured)parsed={blocked:true,note:'Instagram public engagement unavailable.',source:'Jina Reader'}
 if(x.n==='Reddit'&&!structured)parsed={blocked:true,note:'Reddit public activity unavailable. Authorized access may be required.',source:'Jina Reader'}
-let record={reader:6,...parsed,blob,at:Date.now()}
+let record={reader:7,...parsed,blob,at:Date.now()}
 await snapshotStore('put',url,record).catch(()=>{})
 return record
 }
@@ -135,15 +136,38 @@ if(page)putPage(x.u,page);else putPage(x.u,{failed:true})
 }
 mediaPanel()
 }
-async function importPublic(x){
+async function importXProfile(x){
+ const handle=x.id.toLowerCase()
+ const current=state.demo?null:state.items.find(item=>item.n==='X' &&
+   item.u.replace(/\/$/,'').split('/').pop().replace(/^@/,'').toLowerCase()===handle)
+ $('#notice').textContent='Capturing @'+x.id+' and reading visible posts...'
+ const page=await capturePage(x)
+ if(current&&!state.items.includes(current))return ''
+ const sample=xSample(page)
+ if(!sample){
+  if(current?.shot||xSample(current||{}))return 'X scan unavailable. Showing the previous estimate.'
+  return page.failed?'Could not capture this X profile. Try again later.':'X didn’t show readable posts from the last 7 days. No estimate available.'
+ }
+ const item={...x,profile:x.id,capture:true,live:false,reachOnly:true,
+   a:page.audience??null,e:0,xRows:page.xRows,xSource:'Screenshot OCR',
+   totalPosts:page.totalPosts,checked:new Date(page.at).toISOString(),
+   scope:'Automatic screenshot · Visible posts only'}
+ if(state.demo||!state.items.length)fresh(x.id)
+ if(current)state.items[state.items.indexOf(current)]=item
+ else state.items.push(item)
+ putPage(item.u,page)
+ $('#filter input').value=''
+ analysisAccount=item.u
+ showHistory=false
+ render()
+ return 'X \u00b7 '+sample.posts+' visible '+(sample.posts===1?'post':'posts')+' \u00b7 '+
+   displayMetric(sample.views)+' views \u00b7 '+money(value(item))+' / month'+(state.items.length>1?' added to your card':'')
+}
 
+async function importPublic(x){
+if(x.n==='X')return importXProfile(x)
 let index=state.items.findIndex(y=>!state.demo&&y.u.toLowerCase().replace(/\/$/,'')===x.u.toLowerCase())
 let current=index<0?null:state.items[index],result=current,warning=''
-if(current?.shot) return 'Using your X Analytics screenshot. Add a new one to update it.'
-if(current && x.n==='X' && !current.reachOnly && !current.preview){
- current={...current,preview:true,live:false,a:null,e:0}
- state.items[index]=current
-}
 let pageTask=capturePage(x)
 let cached=current?.live&&current.images&&Date.now()-Date.parse(current.checked)<1800000
 if(x.live&&!cached){
@@ -172,20 +196,14 @@ const oldRows=result.xRows||[]
 if(result.preview||result.reachOnly){result.xRows=[];result.a=null;result.scan=null;result.preview=true;result.reachOnly=false}
 if(result.preview&&!page.blocked&&!page.failed&&!page.unreadable){
 result.a=page.audience;result.scan=page.scan;result.scope=page.note||'';result.latestPosts=page.latestPosts||[];result.xSource=page.source
-if(structuredSocialPlatforms.has(x.n)&&(page.xRows?.length||(x.n!=='X'&&Number.isFinite(page.audience)))){
- const structuredRows=x.n==='X'?[]:retainPublicPosts(oldRows,page.source==='Jina Reader'?page.xRows||[]:[])
+if(structuredSocialPlatforms.has(x.n)&&(page.xRows?.length||Number.isFinite(page.audience))){
+ const structuredRows=retainPublicPosts(oldRows,page.source==='Jina Reader'?page.xRows||[]:[])
  result.xRows=structuredRows.length?structuredRows:page.xRows||[]
  result.xSource=structuredRows.length?'Jina Reader':page.source||'Screenshot OCR';result.latestPosts=page.latestPosts||[];result.scope=page.note||'';result.reachOnly=true;result.preview=false;result.totalPosts=page.totalPosts;result.lifetimeLikes=page.lifetimeLikes;result.recentDays=page.recentDays||[];result.checked=new Date(page.at).toISOString()
 }
 }
 render()
 if(dialog.open&&dialog.querySelector('.preview')&&dialog.querySelector('h2').textContent===x.n+' preview')openMedia(state.items.indexOf(result))
-if(x.n==='X'){
- analysisAccount=result.u
- panel()
- const sample=xSample(result)
- return sample?'X · '+sample.posts+' visible posts from the last 7 days. See Insights.':'No recent counts visible. Add an X Analytics screenshot.'
-}
 let status=page.failed?'Snapshot unavailable':page.blocked?'Limited public view':page.unreadable?'Preview saved':page.source==='Jina Reader'?'Public HTML read':'Snapshot saved'
 return x.n+' · '+(page.note&&page.blocked?page.note:status)+(xSample(result)?' · '+xSample(result).posts+' recent posts · Partial public sample':result.reachOnly?' · '+(result.a?.toLocaleString()||'—')+' visible followers · reach estimate':result.preview?' · No verified engagement':result.live?' · '+result.events.toLocaleString()+' interactions in 7 days':'')+(warning?' · '+warning:'')
 }
@@ -238,7 +256,7 @@ function previewDetails(i){
 let x=state.items[i]
 if(x.shot){
  analysisAccount=x.u
- return modal('X · '+x.shot.days+' days',shotDetails(x.shot)+'<button class="primary full" type="button" onclick="openShot()">Update screenshot</button><button class="danger" type="button" onclick="removeItem('+i+')">Remove platform</button>')
+ return modal('X · '+x.shot.days+' days',shotDetails(x.shot)+'<p>Paste your X profile link on Card to refresh.</p><button class="danger" type="button" onclick="removeItem('+i+')">Remove platform</button>')
 }
 modal(esc(x.n)+' preview','<p>'+ (xSample(x)?'Visible posts only · Partial activity':x.reachOnly?x.a?.toLocaleString()+' visible followers · reach estimate.':'No verified engagement available.')+'</p>'+postEvidence(x)+'<button class="border full" type="button" onclick="openMedia('+i+')">View snapshot</button><br><button type="button" class="danger" onclick="removeItem('+i+')">Remove platform</button>')
 }

@@ -23,11 +23,19 @@ async function readXRows(canvas,worker,handle){
  for(let i=1;i<edges.length&&i<20;i++){
  const top=edges[i-1],end=edges[i]
  if(end-top<80)continue
- let head=await crop(55,top+11,475,21,4)
- let compact=head.toLowerCase().replace(/[\s@]/g,'').replace(/[il1]/g,'1').replace(/o/g,'0')
- if(!compact.includes(handle.replace(/[il1]/g,'1').replace(/o/g,'0')))continue
- let age=head.match(/\b(\d{1,2})\s*([smhd])\s*$/i)
- let stamp=head.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s*$/i)
+ // Retry only ambiguous headers. Never count a post just because its author looks similar.
+ let age,stamp
+ for(const scale of [4,2,3]){
+  const head=await crop(55,top+11,475,21,scale)
+  const author=head.toLowerCase().split('@').at(-1).trim()
+  const suffix=author.slice(author.lastIndexOf(handle)+handle.length)
+  if(!author.includes(handle)||/^\w/.test(suffix))continue
+  const prefix=author.slice(0,author.lastIndexOf(handle))
+  if(!/^[\s©@()·]*c{0,2}$/i.test(prefix.trim()))continue
+  age=suffix.match(/\b(\d{1,2})\s*([smhd])\s*$/i)
+  stamp=suffix.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s*$/i)
+  if(age||stamp)break
+ }
  if(!age&&!stamp)continue
  let now=new Date(),d=age?new Date(+now-age[1]*{s:1,m:60,h:3600,d:86400}[age[2].toLowerCase()]*1000):new Date(stamp[1]+' '+stamp[2]+', '+now.getFullYear())
  if(d>now)d.setFullYear(d.getFullYear()-1)
