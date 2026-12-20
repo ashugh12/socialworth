@@ -1,3 +1,4 @@
+import {compose,world,sculpture,atmosphere} from './world.js'
 import { torus, transform, quatFromEuler, qrot } from './higgsfield.mjs'
 
 const mesh = torus(1, 0.048, {segments: 64, sides: 8})
@@ -34,7 +35,7 @@ function paintRing(ctx,faces,hue,front){
 }
 
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
-const styles=['Orbit','Velocity','Scrapbook','Afterglow','Stadium','Anime','Neon city']
+const styles=['Orbit','Velocity','Scrapbook','Afterglow','Stadium','Anime','Neon city','Original']
 const sessionSeed=crypto.getRandomValues(new Uint32Array(1))[0]
 let seed=0,variation=0,speed=1,tint=''
 const promptBox=$('#inspiration')
@@ -47,33 +48,57 @@ function rand(i){const v=Math.sin(i*37.053+seed%93281)*17532.324;return v-Math.f
 function direct(){
  const p=promptBox.value.trim().toLowerCase()
  seed=hash(p+model.id+model.n+variation+sessionSeed)
- const themes=[/orbit|galaxy|space|cosmic|saturn|planet|starfield/,/veloc|fast edit|racing|hype|beat|sportscar/,/scrap|photo|polaroid|paper|memory|vintage/,/afterglow|landscape|sunset|sunrise|mountain|dream|ocean/,/ronaldo|cristiano|cr7|football|soccer|stadium|messi|cup final|goal|sport|champion/,/anime|manga|sakura|samurai|cherry|japan|ninja|kyoto|ghibli/,/neon city|cyber|tokyo|synthwave|metropolis|skyline|night city|futur/]
- const matches=themes.map((re,i)=>re.test(p)?i:-1).filter(i=>i>=0)
- style=matches.includes(4)?4:matches.includes(5)?5:matches.includes(6)?6:matches[0]??(p?seed%7:0)
+ direction=compose(p,seed,rand)
+ const has=direction.has
+ style=!p&&!variation?0:has('arena')?4:has('anime')?5:has('city')?6:/scrap|photo|polaroid/.test(p)?2:/^velocity$/.test(p)?1:/^orbit$/.test(p)?0:/^afterglow$/.test(p)?3:7
  const colors={gold:'#ffb632',yellow:'#ffdf35',pink:'#ff48ae',red:'#ff3626',orange:'#ff7c33',purple:'#9b57ff',violet:'#9b57ff',blue:'#2284ff',green:'#55fa99',emerald:'#24ffc2',teal:'#13dbcf',cyan:'#00ecff',silver:'#c9d9ef',black:'#181421'}
  tint=Object.entries(colors).find(([key])=>p.includes(key))?.[1]||''
- speed=/fast|explosive|energy|intense|energetic/.test(p)?1.6:/slow|calm|soft|quiet|dream/.test(p)?.6:1
+ speed=direction.speed
  shift=p||variation?Math.round(rand(9)*58-29):0
- $('#direction').textContent=(p&&!matches.length?'Abstract remix · ':'')+styles[style]+' · '+(speed>1?'Fast':speed<1?'Slow':'Cinematic')+' motion'
- for(const [i,b] of [...$('#styles').children].entries())b.setAttribute('aria-pressed',style===Number(b.dataset.scene))
+ const look=style===7?direction.focus:styles[style]
+ $('#direction').textContent=[look,direction.mood===look?"Shimmer":direction.mood,speed>1?'Fast cuts':speed<1?'Slow drift':'3D motion'].join(' · ')
+ restartPreviewLabel()
  restart()
 }
-function thumbs(){
- $('#styles').replaceChildren()
- for(const i of [4,5,6,0]){
- const el=document.createElement('button'),art=document.createElement('canvas')
- art.width=300;art.height=234
- const g=art.getContext('2d');g.scale(300/720,300/720);g.translate(0,-335)
- scene(g,i,.42,0,model,true)
- el.dataset.scene=i
- el.append(art,styles[i]);el.setAttribute('aria-pressed',i===style)
- el.onclick=()=>{promptBox.value=styles[i];variation=0;direct()}
- $('#styles').append(el)
- }
+let direction
+const ideas=['Gold stadium in snow','Anime under the aurora','Crystal above a midnight ocean','Violet forest in the mist','Sunset dunes with birds','Pink lotus in a thunderstorm','Ruby heart over a neon city','Glacier at sunrise','Cosmic music festival','Rainy Tokyo skyline','Phoenix over an alpine lake','Diamond above a volcano']
+let cursor=seed
+function restartPreviewLabel(){
+ for(const b of $('#styles').children)b.setAttribute('aria-pressed',b.textContent===promptBox.value)
+}
+function suggest(){
+ const items=ideas.slice(cursor,cursor+3)
+ $('#styles').replaceChildren(...items.map(text=>{
+ const b=document.createElement('button');b.textContent=text
+ b.onclick=()=>{promptBox.value=text;variation=0;direct()}
+ return b
+ }))
+ cursor=(cursor+3)%ideas.length
 }
 promptBox.oninput=()=>{variation=0;direct()}
-promptBox.onkeydown=e=>{if(e.key==='Enter'&&!busy)$('#record').click()}
-$('#random').onclick=()=>{variation++;direct()}
+promptBox.onkeydown=e=>{if(e.key==='Enter'&&!busy&&!e.isComposing)$('#record').click()}
+$('#random').onclick=()=>{variation++;suggest();direct()}
+const screen=$('.screen')
+let dx=0,dy=0
+function tilt(x,y){
+ dx=x;dy=y
+ screen.style.setProperty('--rx',(-y*10)+'deg')
+ screen.style.setProperty('--ry',(x*14)+'deg')
+ screen.style.setProperty('--lx',(50+40*x)+'%')
+ screen.style.setProperty('--ly',(50+40*y)+'%')
+ screen.classList.toggle('tilted',!!(x||y))
+ if(paused&&!session)draw(frozen/6000)
+}
+screen.onpointermove=e=>{
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const r=screen.getBoundingClientRect()
+ tilt(Math.max(-1,Math.min(1,2*(e.clientX-r.left)/r.width-1)),Math.max(-1,Math.min(1,2*(e.clientY-r.top)/r.height-1)))
+}
+screen.onpointerleave=screen.onpointercancel=()=>tilt(0,0)
+screen.onpointerup=e=>{if(e.pointerType==='touch')tilt(0,0)}
+$('#help').onclick=()=>$('#guide').showModal()
+$('#closeGuide').onclick=()=>$('#guide').close()
+$('#guide').onclick=e=>{if(e.target===$('#guide'))e.target.close()}
 
 function polygon(c,points,color){
  c.beginPath();for(const [x,y] of points)c.lineTo(x,y)
@@ -222,13 +247,21 @@ function scene(c,i,t,hue,mod,thumb=false){
  const [a,b,d]=palettes[i%4],beat=t*12,step=Math.floor(beat)%12,u=beat%1,kick=(1-u)**4,phase=t*Math.PI*2
  const title=mod.worth==null?'@'+mod.id:'$'+mod.worth.toLocaleString('en-US',{maximumFractionDigits:mod.worth<100?2:0})
  c.save()
- const time=t*(thumb?1:speed)
+ const time=t*speed
+ const vx=c===ctx?dx:0,vy=c===ctx?dy:0
+ const drift=Math.sin(time*6.28+direction.phase)
+ const camX=vx+.35*drift,camY=vy+.2*Math.cos(time*6.28+direction.phase)
+ if(direction.mono)c.filter='grayscale(1)'
  if(!thumb){
  const zoom=1.06+.21*Math.exp(-t*11)+(.04+.08*rand(99))*Math.sin(time*3.14)**2
- c.translate(360+(rand(711)-.5)*50*Math.sin(time*6.28),495)
+ c.translate(360+(rand(711)-.5)*50*Math.sin(time*6.28)+vx*13,495+vy*10)
  c.scale(zoom,zoom);c.translate(-360,-495)
  }else if(i>=4)c.translate(0,120)
- if(i===4)stadium(c,time)
+ if(i===7){
+ world(c,direction,time,camX,camY)
+ const natural=['Summit','Forest','Tide','Dunes','Aurora'].includes(direction.focus)
+ if(!natural||direction.has('neon'))sculpture(c,direction,time,camX,camY)
+ }else if(i===4)stadium(c,time)
  else if(i===5)anime(c,time)
  else if(i===6)city(c,time)
  else
@@ -272,7 +305,9 @@ function scene(c,i,t,hue,mod,thumb=false){
  }
  c.restore()
  if(thumb)return
- if(tint||hue){
+ if(i===6&&(direction.has('gem')||direction.has('heart')||direction.has('space')))sculpture(c,direction,time,camX,camY,true)
+ atmosphere(c,direction,time,camX,camY)
+ if(i!==7&&(tint||hue)){
  c.save();c.globalCompositeOperation='overlay';c.globalAlpha=tint?.69:.3
  c.fillStyle=tint||'hsl('+(220+hue*4)+' 77% 56%)';c.fillRect(0,0,720,1280);c.restore()
  }
@@ -286,6 +321,7 @@ function scene(c,i,t,hue,mod,thumb=false){
  }
  c.save()
  c.fillStyle=grad(c,['#0006','#0000','#0000','#07060bea','#060509']);c.fillRect(0,0,720,1280)
+ c.translate(-vx*8,-vy*6)
  const icon=logos[mod.n==='DEV Community'?'devdotto':mod.n.toLowerCase()]
  rect(c,56,68,62,62,18,'#fff')
  if(icon?.naturalWidth)c.drawImage(icon,69,81,36,36)
@@ -320,10 +356,14 @@ async function screenshot(m){
 }
 let busy=false,auto
 const msg=$('#message'),link=$('#link')
-link.onpaste=()=>{clearTimeout(auto);auto=setTimeout(()=>{if(link.value.trim()&&!busy)$('#lookup').requestSubmit()},100)}
+link.oninput=e=>{
+ clearTimeout(auto)
+ if(!busy&&/^[^ ]+\.[a-z]+\/[^ ]+/i.test(link.value.trim()))auto=setTimeout(()=>{if(!busy)$('#lookup').requestSubmit()},e.inputType==='insertFromPaste'?50:950)
+}
+
 $('#lookup').onsubmit=async e=>{
  e.preventDefault();clearTimeout(auto);if(busy)return
- busy=true;link.readOnly=true;$('#go').disabled=true;$('#record').disabled=$('#saveImage').disabled=true
+ busy=true;link.readOnly=true;$('#record').disabled=$('#saveImage').disabled=true
  msg.textContent='Reading public activity…'
  try{
  const raw=link.value.trim(),url=/^https?:/i.test(raw)?raw:'https://'+raw
@@ -335,18 +375,18 @@ $('#lookup').onsubmit=async e=>{
  model=next;canvas.setAttribute("aria-label","@"+model.id+" on "+model.n+(model.worth==null?"":" · Estimated monthly value $"+model.worth.toFixed(2)))
  msg.textContent='@'+model.id+' · '+(model.worth==null?'Metrics unavailable. Handle card ready.':model.scope+' · Estimated monthly value in USD')
  direct()
- if(matchMedia('(max-width:830px)').matches)$('.stage').scrollIntoView({block:'center',behavior:'smooth'})
+ if(document.activeElement!==promptBox&&matchMedia('(max-width:830px)').matches)$('.stage').scrollIntoView({block:'center',behavior:'smooth'})
  }catch{msg.textContent='Couldn’t read the link. Check the URL and try again.'}
- finally{busy=false;link.readOnly=false;$('#go').disabled=$('#record').disabled=$('#saveImage').disabled=false}
+ finally{busy=false;link.readOnly=false;$('#record').disabled=$('#saveImage').disabled=false}
 }
-const dialog=$('dialog'),player=$('#player'),hint=$('#hint'),progress=$('#progress')
+const dialog=$('#film'),player=$('#player'),hint=$('#hint'),progress=$('#progress')
 let session,videoURL
 function download(file,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 $('#saveImage').onclick=()=>{draw(.52);canvas.toBlob(file=>{if(file)download(file,'Socialworth-'+model.id+'.png')})}
 function beat(audio,dest){
- const notes=[[220,330,440,554,660],[110,147,165,220,294],[196,247,294,370,440],[165,247,330,392,494],[110,165,220,330,440],[196,220,294,330,392],[130,196,247,294,392]][style]
+ const notes=[[220,330,440,554,660],[110,147,165,220,294],[196,247,294,370,440],[165,247,330,392,494],[110,165,220,330,440],[196,220,294,330,392],[130,196,247,294,392]][style===7?seed%7:style]
  function note(time,freq,end,len,vol,type='sine'){
  const o=audio.createOscillator(),g=audio.createGain()
  o.type=type;o.frequency.setValueAtTime(freq,time);o.frequency.exponentialRampToValueAtTime(end,time+len*.64)
@@ -420,4 +460,4 @@ function preview(now){
  if(!session&&!paused&&now-last>40){last=now;draw(((now-clock)%6000)/6000)}
  requestAnimationFrame(preview)
 }
-state();direct();thumbs();draw(.48);document.fonts.ready.then(()=>{thumbs();draw(.48)});requestAnimationFrame(preview)
+state();suggest();direct();draw(.48);document.fonts.ready.then(()=>draw(.48));requestAnimationFrame(preview)
