@@ -28,7 +28,7 @@ Visible counts are snapshots, not complete account analytics or verified income.
 
 Run `pnpm install --frozen-lockfile` and `node scripts/build-worker.mjs --creator` using Node 24. Deploy only `dist-creator/client` and its matching `dist-creator/server/index.js` Worker with the ASSETS binding on a separate origin. This build omits the dashboard, leaderboard database and account management. To show your own leaderboard link, update the hidden leader anchor in creator/index.html before building.
 
-Paste a public URL to start. The Worker reads public metrics through APIs or Jina Reader. X can fall back to a public Thum.io snapshot and in-browser OCR. Estimates based on audience alone are labeled. When metrics are unavailable, only the handle appears. Visitors can supply up to four local images and a caption. Orbit, Velocity, Scrapbook and Afterglow render on device with optional original synthesized audio.
+Paste a public URL to start. The Worker reads public metrics through APIs or Jina Reader. X can fall back to a public Thum.io snapshot and in-browser OCR. Estimates based on audience alone are labeled. When metrics are unavailable, only the handle appears. Type an inspiration and optionally include colors or motion cues like “slow anime” or “fast gold stadium”. A local keyword and seed system directs one of seven scenes with optional synthesized audio. Sports names map to stadium imagery. Unknown prompts remix a scene. No uploads, hosted AI generation or API credits are involved. Save card downloads a PNG immediately. Create video records a six-second edit on the device. Orbit and Stadium use Higgsfield’s open-source geometry helpers.
 
 ## Build the optional leaderboard
 
