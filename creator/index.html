@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialworth · Create your card</title><meta name="description" content="Turn your social profile into a six-second portrait video. Bring your own images, pick an edit and share."><link rel="icon" href="/brand/mark.svg"><link rel="stylesheet" href="creator.css"></head>
+<body>
+<header><a class="brand" href="./index.html"><img src="brand/mark.svg" width="36" height="36" alt="">Socialworth</a><a hidden class="leader" href="/leaderboard.html"><svg viewBox="0 0 24 24"><path d="M8 20H3V9h5m8 11H8V4h8zm0-8h5v8h-5"/></svg>Leaderboard</a></header>
+<main>
+<section class="setup">
+<h1>Your social worth<br><em>is your networth.</em></h1>
+<form id="lookup"><input type="text" inputmode="url" required maxlength="250" id="link" aria-label="Public profile link" autocomplete="off" placeholder="Paste your profile link"><button id="go">Create card</button></form>
+<p id="message" role="status">X, GitHub, Instagram, LinkedIn, TikTok and more</p>
+<div class="line"><h2>Video style</h2><button class="plain" id="random"><svg viewBox="0 0 24 24"><path d="M10 3l2.2 6.7L19 12l-6.8 2.3L10 21l-2.2-6.7L1 12l6.8-2.3zM19 2v5m-2.5-2.5h5M20 17v4m-2-2h4"/></svg>Remix</button></div>
+<div id="styles" aria-label="Video styles"></div>
+<div class="line"><h2>Inspiration</h2><button id="remove" hidden class="plain">Clear images</button></div>
+<div class="inspire"><label class="upload"><input id="art" type="file" accept="image/png,image/jpeg,image/webp" multiple><span id="photos">＋</span><span id="uploadLabel">Add images</span></label><input id="caption" maxlength="32" aria-label="Custom line" placeholder="Your own tagline"></div>
+<p id="imageNote">Up to 4 images you own. They stay on this device.</p>
+<details><summary>How it works</summary><p>Paste a profile link from X, GitHub, GitLab, Bluesky, Mastodon.social, DEV, LinkedIn, Instagram, Threads, YouTube, Reddit or TikTok. Public profiles are read through platform APIs or Jina Reader. X may also use a public Thum.io screenshot.</p><p>Monthly sponsorship estimates use visible activity and reach. Audience-only estimates are labeled. If there’s too little data, you’ll get a handle card. Creating a card never joins the leaderboard.</p><p>Pick a style, add your own photos or art and a line of text, then export. Keep this tab active for six seconds. Unmute the saved video to hear the beat.</p></details>
+</section>
+<section class="stage" aria-label="Video preview">
+<div class="screen"><canvas width="720" height="1280" id="preview" aria-label="Sample card"></canvas><button id="pause" aria-label="Pause preview">Ⅱ</button></div>
+<div class="actions"><button class="primary" id="record">Export video</button><button id="saveImage" aria-label="Download image" title="Download image"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-4 5 5"/></svg></button></div>
+<div class="line foot"><span>6 sec · 9:16</span><label><input type="checkbox" id="sound" checked> Original beat</label></div>
+</section></main>
+<dialog><div class="line"><h2 id="progress" role="status">Exporting…</h2><button id="close" aria-label="Close">×</button></div><div id="player"></div><div class="actions" id="ready" hidden><button class="primary" id="save">Download</button><button id="share">Share</button></div><p id="hint">Keep this tab open.</p></dialog>
+<script type="module" src="creator.js"></script></body></html>

@@ -2,6 +2,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import {build} from 'esbuild'
 const root=process.cwd()
+const cards=process.argv.includes('--creator')
+const dest=cards?'dist-creator':'dist'
 const file=async name=>fs.readFile(path.join(root,'web',name),'utf8')
 const slice=(text,start,end)=>{const a=text.indexOf(start),b=end?text.indexOf(end,a):text.length;if(a<0||b<0)throw Error('Shared source not found');return text.slice(a,b)}
 const [market,sync,topics,xread,xpublic,socialpublic]=await Promise.all(['market.js','sync.js','topics.js','xread.js','xpublic.js','socialpublic.js'].map(file))
@@ -14,9 +16,13 @@ const sources=[
  slice(xread,'function xSample(x)'),
  xpublic,
  socialpublic,
- await fs.readFile(path.join(root,'server','ranking.js'),'utf8')
+ await fs.readFile(path.join(root,cards?'creator/worker.js':'server/ranking.js'),'utf8')
 ].join('\n')
-await fs.mkdir('dist/server',{recursive:true})
-await fs.mkdir('dist/client',{recursive:true})
-await fs.cp('web','dist/client',{recursive:true})
-await build({stdin:{contents:sources,resolveDir:root,sourcefile:'ranking-entry.js'},bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:'dist/server/index.js',external:['canvas'],minify:false,define:{'process.env.NODE_ENV':'"production"'}})
+await fs.mkdir(dest+'/server',{recursive:true})
+await fs.mkdir(dest+'/client',{recursive:true})
+if(cards){
+ const files='brand/mark.svg inter.woff2 font-license.txt fonts icons LICENSE.md higgsfield.mjs HIGGSFIELD-LICENSE.txt ocr word2vec-license.txt'.split(' ')
+ for(const f of files)await fs.cp('web/'+f,dest+'/client/'+f,{recursive:true})
+ for(const f of ['creator.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
+}else await fs.cp('web',dest+'/client',{recursive:true})
+await build({stdin:{contents:sources,resolveDir:root,sourcefile:'ranking-entry.js'},bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:dest+'/server/index.js',external:['canvas'],minify:false,define:{'process.env.NODE_ENV':'"production"'}})

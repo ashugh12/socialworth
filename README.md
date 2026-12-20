@@ -24,6 +24,12 @@ The scanner checks the handle and publication date for visible posts from the la
 
 Visible counts are snapshots, not complete account analytics or verified income. The leaderboard measures public profile URLs independently. Public capture availability depends on the provider and X layout.
 
+## Standalone public creator
+
+Run `pnpm install --frozen-lockfile` and `node scripts/build-worker.mjs --creator` using Node 24. Deploy only `dist-creator/client` and its matching `dist-creator/server/index.js` Worker with the ASSETS binding on a separate origin. This build omits the dashboard, leaderboard database and account management. To show your own leaderboard link, update the hidden leader anchor in creator/index.html before building.
+
+Paste a public URL to start. The Worker reads public metrics through APIs or Jina Reader. X can fall back to a public Thum.io snapshot and in-browser OCR. Estimates based on audience alone are labeled. When metrics are unavailable, only the handle appears. Visitors can supply up to four local images and a caption. Orbit, Velocity, Scrapbook and Afterglow render on device with optional original synthesized audio.
+
 ## Build the optional leaderboard
 
 Use Node.js 24 and pnpm. Run from the project root.
