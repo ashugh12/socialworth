@@ -33,18 +33,38 @@ async function renderStyleRail(){
 function selectRailStyle(id){choose(id);renderStyleRail()}
 let wheelAt=0
 $('#styleRail').addEventListener('wheel',event=>{if(Math.abs(event.deltaY)<15)return;event.preventDefault();if(Date.now()-wheelAt>220){wheelAt=Date.now();cycleStyle(event.deltaY>0?1:-1)}},{passive:false})
+let homePlatform=''
+let homeRequest=0
 function renderHomeRank(row){
  const mark=icons[row.platform],name=row.username||row.handle,link=boardOrigin+'?u='+encodeURIComponent(name)
- return '<a class="homeMiniRank" href="'+esc(link)+'"><div><span class="homeRankIcon">'+(mark?'<img src="icons/'+mark+'.svg" alt="">':esc(row.platform[0]))+'</span><b>#'+row.rank+'</b></div><strong>@'+esc(name)+'</strong><small>'+esc(row.platform)+'</small><p>'+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:row.worth<100?2:0}).format(row.worth)+'</p></a>'
+ return '<a class="homeMiniRank" href="'+esc(link)+'"><div><span class="homeRankIcon">'+(mark?'<img src="icons/'+mark+'.svg" alt="">':esc(row.platform[0]))+'</span><b>#'+row.rank+'</b></div><strong>@'+esc(name)+'</strong><small>'+esc(!homePlatform&&row.accounts>1?row.accounts+' platforms':row.platform)+'</small><p>'+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:row.worth<100?2:0}).format(row.worth)+'</p></a>'
 }
 let homeRankTime=0
 async function loadHomeRanks(){
  if(Date.now()-homeRankTime<30000)return
  homeRankTime=Date.now()
+ const request=++homeRequest
  try{
-  const response=await fetch('/api/leaderboard',{cache:'no-store'});if(!response.ok)throw Error()
-  const {rows}=await response.json()
-  $('#homeRankRows').innerHTML=rows.length?'<div class="homeRankGrid">'+rows.slice(0,3).map(renderHomeRank).join('')+'</div>':'<div class="homeRankEmpty">The board is open. Be one of the first to rank. <a href="'+boardOrigin+'">Submit your profile</a></div>'
- }catch{$('#homeRankRows').innerHTML='<div class="homeRankEmpty">Explore the public leaderboard and claim your rank. <a href="'+boardOrigin+'">View leaderboard</a></div>'}
+  const response=await fetch('/api/leaderboard?platform='+encodeURIComponent(homePlatform),{cache:'no-store'});if(!response.ok)throw Error()
+  const {rows,platforms}=await response.json()
+  if(request!==homeRequest)return
+  const filters=$('#homeFilters')
+  if(!filters.children.length){
+    for(const name of ['',...(platforms||[])]){
+      const button=document.createElement('button')
+      button.textContent=name||'Global'
+      button.dataset.platform=name
+      button.onclick=()=>{
+        homePlatform=name
+        homeRankTime=0
+        loadHomeRanks()
+      }
+      filters.append(button)
+    }
+  }
+  for(const button of filters.children)button.setAttribute('aria-pressed',String(button.dataset.platform===homePlatform))
+  $('.homeJoin').href=boardOrigin+'?platform='+encodeURIComponent(homePlatform)
+  $('#homeRankRows').innerHTML=rows.length?'<div class="homeRankGrid">'+rows.slice(0,3).map(renderHomeRank).join('')+'</div>':'<div class="homeRankEmpty">Be the first to rank '+(homePlatform?'on '+esc(homePlatform):'globally')+'. <a href="'+boardOrigin+'">Submit your profile</a></div>'
+ }catch{if(request!==homeRequest)return;$('#homeRankRows').innerHTML='<div class="homeRankEmpty">Explore the public leaderboard and claim your rank. <a href="'+boardOrigin+'">View leaderboard</a></div>'}
 }
 routePage()

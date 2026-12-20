@@ -419,3 +419,35 @@ dialog .postEvidence a:hover{background:#2b2635}
 .boardBrand{text-decoration:none}
 @media(max-width:700px){.rankGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.miniRankCard{padding:12px}.rankGrid .rankIcon{display:grid}.rankShare{font-size:11px;padding:5px 7px}}
 @media(max-width:370px){.rankGrid{grid-template-columns:1fr}}
+
+/* Platform filters and creator profiles */
+body[data-page=leaderboard] .rankTitle h1{font-size:clamp(40px,6vw,74px);margin-bottom:12px}
+#filters{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 14px}
+#filters button{display:flex;align-items:center;gap:8px;height:38px;border-radius:22px;background:#211f2b;color:#e6e3ef;border:1px solid #ffffff12;padding:0 14px;font-size:14px;white-space:nowrap}
+#filters button[aria-pressed=true]{color:#11101a;background:var(--accent)}
+#filters img{width:16px;height:16px;filter:brightness(0) invert(1)}
+#filters [aria-pressed=true] img{filter:brightness(0)}
+#basis,.profileBreakdown p,#claim p,#claim small{font-size:14px;line-height:1.5;color:#bcb6cf}
+#sharedRank{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px}
+.profileBreakdown{width:min(100%,380px);text-align:left;min-width:0}
+.profileBreakdown h2{margin-bottom:14px}
+.profileBreakdown button{padding:10px 15px;border-radius:12px}
+.accountRank{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #ffffff20;color:white;text-decoration:none}
+.accountRank span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.accountRank small{display:block;margin-top:4px;color:#bbb7c6}
+.accountRank strong{margin-left:auto}
+.accountRank b,.verified,#claimStatus{color:var(--accent)}
+#claim{max-width:min(440px,94vw)}
+#claim label{display:block;margin:16px 0}
+#claim input,.copyProof{margin-top:8px;width:100%;border:1px solid #514765;padding:14px;border-radius:12px;font-size:16px;background:#211f2b;color:white}
+#claim small{display:block;margin-top:10px}
+.copyProof{font-family:monospace;color:var(--accent)}
+.rankUser a{overflow-wrap:anywhere}
+#rankRows{margin-top:18px}
+@media(max-width:620px){
+ #filters{flex-wrap:nowrap;overflow:auto;padding:3px 0 9px}
+ .rankPanel h2{font-size:19px}
+ .rankGrid{grid-template-columns:1fr}
+ #sharedRank{padding:18px 0;gap:16px}
+ .largeRank .miniRankPrice{font-size:42px}
+}

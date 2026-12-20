@@ -31,9 +31,18 @@ Use Node.js 24 and pnpm. Run from the project root.
 ```sh
 pnpm install --frozen-lockfile
 pnpm run build
+node scripts/test-ranking.mjs
 ```
 
 Serve dist/client as static assets with the ASSETS binding and dist/server/index.js as the Worker entry. Bind a D1 database as DB and apply the SQL files in drizzle in numeric order. Serve the API and pages on the same origin. Open /leaderboard.html to submit a public profile. For scheduled checks, call GET /api/leaderboard?refresh=1 daily and process pending batches within your hosting limits.
+
+## Share a card or claim a profile
+
+Create a card without signing up. Choose **Create card video** to record a six-second portrait clip locally. Keep the tab active while it renders. The browser chooses MP4 or WebM depending on MediaRecorder support. The renderer uses [Higgsfield’s geometry helpers](https://github.com/higgsfield-ai/higgsfield-video-engineer/blob/main/skills/code-based-films/engine/src/geom.mjs) under the [MIT license](web/HIGGSFIELD-LICENSE.txt).
+
+Joining the leaderboard publishes an estimate and a shareable link. To claim a username, add the temporary code to your public bio, verify it, then remove it. If the provider hides the bio, verification cannot complete. Management access stays in that browser. On a new device use **Restore access** and verify the primary account again.
+
+Verify each additional account separately. Each profile can link one account per platform. Global rankings count the strongest estimate in full, plus 25% of each additional estimate, capped at 50% extra to allow for audience overlap. Platform rankings use the full estimate for that account. Unclaimed accounts stay separate.
 
 ## Add a connector
 

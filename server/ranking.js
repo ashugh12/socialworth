@@ -7,7 +7,7 @@ function publicProfile(raw){
  const host=u.hostname.toLowerCase().replace(/^www\./,''),parts=u.pathname.split('/').filter(Boolean)
  if(parts.some(x=>!/^@?[a-zA-Z0-9_.-]+$/.test(x)))throw Error('Use a profile URL, without extra parameters.')
  let n,id=parts.at(-1)?.replace(/^@/,'').toLowerCase(),pathname
- const simple={'github.com':'GitHub','gitlab.com':'GitLab','dev.to':'DEV Community','x.com':'X','twitter.com':'X','mastodon.social':'Mastodon','threads.com':'Threads','threads.net':'Threads','instagram.com':'Instagram','tiktok.com':'TikTok'}
+ const simple=Object.assign(Object.create(null),{'github.com':'GitHub','gitlab.com':'GitLab','dev.to':'DEV Community','x.com':'X','twitter.com':'X','mastodon.social':'Mastodon','threads.com':'Threads','threads.net':'Threads','instagram.com':'Instagram','tiktok.com':'TikTok'})
  if(simple[host]&&parts.length===1&&id&&/^[a-zA-Z0-9_.-]{1,100}$/.test(id)){
   n=simple[host]
   if(n==='X'&&!/^[a-z0-9_]{1,15}$/.test(id))throw Error('Invalid X handle.')
@@ -44,12 +44,6 @@ async function measure(profile){
 function json(value,status=200){
  return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}})
 }
-async function getRank(env,key){
- const entry=await env.DB.prepare('SELECT worth FROM ranked_profiles WHERE profile_key=?').bind(key).first()
- if(!entry)return null
- const row=await env.DB.prepare('SELECT COUNT(*)+1 AS rank FROM ranked_profiles WHERE worth>? OR (worth=? AND profile_key<?)').bind(entry.worth,entry.worth,key).first()
- return Number(row?.rank||1)
-}
 async function usernameFor(env,p){
  const existing=await env.DB.prepare('SELECT username FROM ranked_profiles WHERE profile_key=?').bind(p.key).first()
  if(existing?.username)return existing.username
@@ -58,10 +52,6 @@ async function usernameFor(env,p){
  if(!taken||taken.profile_key===p.key)return base
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p.key)))).map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,12)
  return base+'-'+hash
-}
-async function entryUsername(env,key){
- const row=await env.DB.prepare('SELECT username FROM ranked_profiles WHERE profile_key=?').bind(key).first()
- return row?.username||null
 }
 async function saveMeasurement(env,p,data){
  const now=Date.now(),username=await usernameFor(env,p)
@@ -80,54 +70,185 @@ async function refreshDue(env){
  const pending=await env.DB.prepare('SELECT COUNT(*) AS n FROM ranked_profiles WHERE next_at<=?').bind(Date.now()).first()
  return {refreshed,failed,pending:Number(pending?.n||0)}
 }
-async function listRankings(env){
- const rows=await env.DB.prepare('SELECT ROW_NUMBER() OVER(ORDER BY worth DESC,profile_key ASC) AS rank,url,platform,handle,username,worth,previous_worth AS previousWorth,scope,checked_at AS checkedAt,status FROM ranked_profiles ORDER BY worth DESC,profile_key ASC LIMIT 200').all()
- return rows.results||[]
+
+// A URL keeps its original alias after it joins a verified creator.
+const accountFields = `a.url,a.handle,a.platform,a.username,a.verified,a.scope,a.status,
+ a.worth,a.checked_at AS checkedAt,a.platform_rank AS platformRank,
+ g.global_rank AS globalRank,g.total AS globalWorth,g.accounts`
+const scored = ' FROM account_scores a JOIN global_scores g ON g.person=a.person '
+
+async function listRankings(env, platform) {
+ const global = !platform
+ const fields = global
+   ? `g.global_rank AS rank,g.total AS worth,g.username,g.accounts,g.verified,
+      CASE WHEN g.stale THEN 'stale' ELSE 'fresh' END AS status,
+      a.platform,a.url,a.handle,a.scope,a.platform_rank AS platformRank`
+   : accountFields+',a.platform_rank AS rank'
+ const query = global
+   ? 'SELECT '+fields+' FROM (SELECT *, ROW_NUMBER() OVER(PARTITION BY person ORDER BY worth DESC,profile_key) AS lead FROM account_scores) a JOIN global_scores g ON g.person=a.person WHERE a.lead=1'
+   : 'SELECT '+fields+scored+'WHERE a.platform=?'
+ const statement=env.DB.prepare(query+' ORDER BY rank LIMIT 200')
+ const rows=await (global?statement:statement.bind(platform)).all()
+ return rows.results || []
 }
+
+async function person(env, name) {
+ const rows=await env.DB.prepare('SELECT '+accountFields+`,
+    a.profile_key=a.person AS primaryAccount,a.metrics_json AS metrics`+scored+`
+    WHERE a.person=(SELECT person FROM account_scores WHERE username=? OR alias=? LIMIT 1)
+    ORDER BY a.worth DESC,a.profile_key`).bind(name,name).all()
+ const accounts=rows.results||[]
+ if(!accounts.length)return null
+ for(const account of accounts)account.metrics=JSON.parse(account.metrics)
+ const first=accounts[0]
+ return {...first,rank:first.globalRank,worth:first.globalWorth,platforms:accounts}
+}
+
+async function submit(env,p) {
+ const previous=await env.DB.prepare('SELECT checked_at FROM ranked_profiles WHERE profile_key=?').bind(p.key).first()
+ if(!previous||Date.now()-previous.checked_at>=3600000){
+   await saveMeasurement(env,p,await measure(p))
+ }
+ return env.DB.prepare('SELECT '+accountFields+',g.global_rank AS rank'+scored+'WHERE a.profile_key=?').bind(p.key).first()
+}
+
+// Only inspect owner-controlled profile fields, never posts, replies or the entire page.
+async function publicBio(p) {
+ const id=encodeURIComponent(p.id)
+ switch(p.n){
+  case 'GitHub':return (await get('https://api.github.com/users/'+id)).bio
+  case 'Bluesky':return (await get('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor='+id)).description
+  case 'DEV Community':return (await get('https://dev.to/api/users/by_username?url='+id)).summary
+  case 'Mastodon':return publicDocument((await get('https://mastodon.social/api/v1/accounts/lookup?acct='+id)).note||'').textContent
+  case 'GitLab':{
+   const user=(await get('https://gitlab.com/api/v4/users?username='+id)).find(u=>u.username.toLowerCase()===p.id)
+   if(!user)return null
+   return (await get('https://gitlab.com/api/v4/users/'+user.id)).bio
+  }
+ }
+ const res=await fetch('https://r.jina.ai/'+p.u,{headers:{'X-Respond-With':'html','Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)})
+ if(!res.ok)throw Error('The public bio is unavailable. Retry when the profile is visible.')
+ const doc=publicDocument(await res.text())
+ if(p.n==='X'){
+  const name=doc.querySelector('[data-testid="UserName"]')?.textContent||''
+  if(!(name.toLowerCase().match(/@[a-z0-9_]+/g)||[]).includes('@'+p.id))return null
+  return doc.querySelector('[data-testid="UserDescription"]')?.textContent
+ }
+ const selectors={
+   LinkedIn:'#about .show-more-less-text__text--less, .top-card-layout__headline',
+   Reddit:'[data-testid="profile-description"]',
+   Threads:'header [dir="auto"]',
+   Instagram:'header section h1',
+   TikTok:'[data-e2e="user-bio"]',
+   YouTube:'yt-description-preview-view-model'
+ }
+ const selector=selectors[p.n]
+ if(!selector)return null
+ return [...doc.querySelectorAll(selector)].filter(el=>!el.closest('article')).map(el=>el.textContent).join(' ')
+}
+
+async function managerHash(token){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))
+ return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')
+}
+
+async function beginClaim(env,body){
+ const p=publicProfile(body.url)
+ const account=await env.DB.prepare('SELECT owner_key,claimed_name FROM ranked_profiles WHERE profile_key=?').bind(p.key).first()
+ if(!account&&!body.attach)throw Error('Join the leaderboard with this link first.')
+ const target=String(body.username||'').trim().toLowerCase().replace(/^@/,'')
+ if(!/^[a-z0-9_]{3,24}$/.test(target))throw Error('Use 3–24 letters, numbers or underscores.')
+ let owner=p.key
+ const taken=await env.DB.prepare('SELECT profile_key,manager_hash FROM ranked_profiles WHERE claimed_name=?').bind(target).first()
+ if(body.attach){
+  if(!taken || !body.token || taken.manager_hash!==await managerHash(body.token))throw Error('Verify your primary account again on this device.')
+  if(account?.owner_key)throw Error('This account already belongs to a profile.')
+  owner=taken.profile_key
+  const prior=await env.DB.prepare('SELECT 1 FROM ranked_profiles WHERE owner_key=? AND platform=?').bind(owner,p.n).first()
+  if(prior)throw Error('You already have a '+p.n+' account linked.')
+ }else{
+  if(account.owner_key && account.owner_key!==p.key)throw Error('Verify the primary account to manage this profile.')
+  if(account.claimed_name && target!==account.claimed_name)throw Error('Use the existing username to restore access.')
+  if(taken && taken.profile_key!==p.key)throw Error('That username is taken. Try another.')
+ }
+ const requestId=crypto.randomUUID()
+ const proof='sw-'+crypto.randomUUID().replaceAll('-','').slice(0,16)
+ const now=Date.now()
+ await env.DB.batch([
+  env.DB.prepare('DELETE FROM claim_requests WHERE expires<=?').bind(now),
+  env.DB.prepare('INSERT INTO claim_requests VALUES(?,?,?,?,?,?,?)').bind(requestId,p.u,p.key,owner,target,proof,now+1800000)
+ ])
+ return {requestId,proof,platform:p.n,handle:p.id}
+}
+
+async function verifyClaim(env,body){
+ const request=await env.DB.prepare(`SELECT * FROM claim_requests WHERE request_id=? AND expires>?`).bind(body.requestId,Date.now()).first()
+ if(!request)throw Error('Code expired. Start a new claim.')
+ const bio=await publicBio(publicProfile(request.url))
+ if(!bio?.includes(request.proof))throw Error('Code not visible yet. Check your public bio and try again in a minute.')
+ const {owner_key:owner,profile_key:key,wanted_name:name}=request
+ const primary=key===owner
+ if(!primary){
+  const exists=await env.DB.prepare('SELECT 1 FROM ranked_profiles WHERE profile_key=?').bind(key).first()
+  if(!exists)await submit(env,publicProfile(request.url))
+ }
+ const token=primary?crypto.randomUUID():body.token
+ if(!token)throw Error('Verify the primary account first.')
+ const hash=await managerHash(token)
+ // Check ownership and challenge expiry again at write time. Only one competing claim may succeed.
+ const guard=' AND EXISTS(SELECT 1 FROM claim_requests WHERE request_id=? AND expires>?)'
+ const statement=primary
+  ? env.DB.prepare(`UPDATE ranked_profiles SET owner_key=profile_key,claimed_name=?,manager_hash=?
+     WHERE profile_key=? AND (owner_key IS NULL OR (owner_key=profile_key AND claimed_name=?))`+guard)
+     .bind(name,hash,key,name,body.requestId,Date.now())
+  : env.DB.prepare(`UPDATE ranked_profiles SET owner_key=? WHERE profile_key=? AND owner_key IS NULL
+     AND EXISTS(SELECT 1 FROM ranked_profiles WHERE profile_key=? AND manager_hash=? AND claimed_name=?)`+guard)
+     .bind(owner,key,owner,hash,name,body.requestId,Date.now())
+ let result
+ try{
+  const writes=await env.DB.batch([statement,env.DB.prepare('DELETE FROM claim_requests WHERE request_id=?').bind(body.requestId)])
+  result=writes[0]
+ }catch{throw Error('Username or platform already linked. Start a new claim.')}
+ if(!result.meta.changes)throw Error('This claim is no longer active. Start again.')
+ return {username:name,token:primary?token:undefined}
+}
+
 async function leaderboard(request,env,ctx){
  const url=new URL(request.url)
  if(request.method==='GET'){
-  // A cache-refresh request is idempotent and only measures already-submitted public profiles.
-  // It never accepts a client-provided score or arbitrary update to an entry.
+  const platform=url.searchParams.get('platform')||''
+  if(platform&&!supported.includes(platform))return json({error:'Unknown platform.'},400)
   const refresh=url.searchParams.get('refresh')==='1'?await refreshDue(env):null
   if(!refresh)ctx.waitUntil(refreshDue(env).catch(()=>{}))
-  let profile=null
-  const username=url.searchParams.get('username')
-  if(username&&/^[a-z0-9-]{2,100}$/.test(username)){
-   profile=await env.DB.prepare('SELECT * FROM (SELECT ROW_NUMBER() OVER(ORDER BY worth DESC,profile_key ASC) AS rank,url,platform,handle,username,worth,previous_worth AS previousWorth,scope,checked_at AS checkedAt,status,metrics_json AS metrics FROM ranked_profiles) WHERE username=?').bind(username).first()
-   if(profile?.metrics){try{profile.metrics=JSON.parse(profile.metrics)}catch{profile.metrics=null}}
-  }
-  return json({rows:await listRankings(env),profile,refresh})
+  const name=url.searchParams.get('username')?.toLowerCase()
+  const profile=name&&/^[a-z0-9_-]{2,100}$/.test(name)?await person(env,name):null
+  return json({rows:await listRankings(env,platform),profile,refresh,platforms:supported})
  }
  if(request.method!=='POST')return json({error:'Method not allowed'},405)
  const origin=request.headers.get('Origin')
  if(origin&&origin!==url.origin)return json({error:'Submit from Socialworth.'},403)
  if(!(request.headers.get('Content-Type')||'').includes('application/json'))return json({error:'Submit a profile URL.'},415)
- let profile
+ const input=await request.text()
+ if(input.length>1500)return json({error:'Request too long.'},400)
+ let body
+ try{body=JSON.parse(input)}catch{return json({error:'Invalid request.'},400)}
  try{
-  const body=await request.text()
-  if(body.length>1500)throw Error('Profile URL is too long.')
-  profile=publicProfile(JSON.parse(body).url)
- }catch(e){return json({error:e.message||'Use a public profile URL.'},400)}
- const previous=await env.DB.prepare('SELECT checked_at,worth FROM ranked_profiles WHERE profile_key=?').bind(profile.key).first()
- if(previous&&Date.now()-previous.checked_at<3600000){
-  const username=await entryUsername(env,profile.key)
-  if(username)return json({rank:await getRank(env,profile.key),worth:previous.worth,username})
+  if(body.action==='begin')return json(await beginClaim(env,body))
+  if(body.action==='verify')return json(await verifyClaim(env,body))
+  return json(await submit(env,publicProfile(body.url)))
+ }catch(error){
+  const message=error.message||''
+  return json({error:/D1|SQL|database|undefined|JSON|<html/i.test(message)?'Could not read this profile. Please retry.':message},422)
  }
- try{
-  const measured=await measure(profile)
-  await saveMeasurement(env,profile,measured)
-  return json({rank:await getRank(env,profile.key),worth:measured.worth,username:await entryUsername(env,profile.key)})
- }catch(e){return json({error:e.message||'Public activity is unavailable for this profile.'},422)}
 }
+
 export {publicProfile,measure,rankMetric}
 export default {
  async fetch(request,env,ctx){
-  const url=new URL(request.url)
-  if(url.pathname==='/api/leaderboard'){
-   try{return await leaderboard(request,env,ctx)}catch(e){console.error('Leaderboard operation failed',e?.message);return json({error:'Leaderboard temporarily unavailable.'},503)}
+  if(new URL(request.url).pathname==='/api/leaderboard'){
+   try{return await leaderboard(request,env,ctx)}
+   catch{return json({error:'Leaderboard temporarily unavailable.'},503)}
   }
-  if(env.ASSETS)return env.ASSETS.fetch(request)
-  return new Response('Website assets unavailable',{status:404})
+  return env.ASSETS.fetch(request)
  }
 }
