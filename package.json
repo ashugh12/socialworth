@@ -1,1 +1,1 @@
-{"name":"socialworth","private":true,"license":"MIT","type":"module","scripts":{"build":"node scripts/build-worker.mjs"},"dependencies":{"linkedom":"0.18.12"},"devDependencies":{"esbuild":"0.25.12"}}
+{"name":"socialworth","private":true,"license":"MIT","type":"module","scripts":{"build":"node scripts/build-worker.mjs"},"dependencies":{"@dicebear/adventurer":"9.4.3","@dicebear/bottts":"9.4.3","@dicebear/core":"9.4.3","@dicebear/pixel-art":"9.4.3","linkedom":"0.18.12"},"devDependencies":{"esbuild":"0.25.12"}}

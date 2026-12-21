@@ -1,4 +1,6 @@
-import {compose,atmosphere} from './world.js'
+import {compose,atmosphere,world} from './world.js'
+import {portraits,choosePortrait} from './artwork.js'
+import {originalAvatar} from './generator.js'
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
 let sessionSeed=crypto.getRandomValues(new Uint32Array(1))[0]
 let seed=0,variation=0,speed=1
@@ -24,19 +26,28 @@ const sample=['Instagram','GitHub','X','LinkedIn'].map(n=>({id:'midnight',n,scop
 const accounts=[]
 let back=false,model={id:'midnight',worth:1280,scope:'Sample'},style=0,shift=0,direction
 const styles=['Ronin','Nova']
+let artworkVersion=2,portraitIndex=0,generated=false
+const generatedImage=new Image();let generatedKey=''
+const sheets=Array.from({length:5},(_,i)=>{const img=new Image();img.src='art/collection-'+i+'.jpg';return img})
 const assets=['ronin.jpg','nova.jpg','brand/mark.svg'].map(src=>{const img=new Image();img.src=src;return img})
 const iconName=n=>n==='DEV Community'?'devdotto':n.toLowerCase()
 const money=v=>v==null?'—':v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(v)?0:2})
 const list=()=>accounts.length?accounts:sample
 const ideas=['Ronin · Fire','Nova · Rain','Ronin · Snow','Nova · Neon']
 function direct(){
- const p=promptBox.value.toLowerCase()
+ const p=promptBox.value.trim().toLowerCase()
  seed=hash(p+list().map(x=>x.id+x.n).join('/')+variation+sessionSeed)
  const nova=/nova|cyber|future|neon|tokyo|city|galax|blue|girl|electric|night/.test(p)
  style=/ronin|samurai|warrior/.test(p)?0:nova?1:variation%2
  direction=compose(p|| (style?'neon rain':'fire'),seed,rand)
+ portraitIndex=choosePortrait(p,direction,seed,variation)
+ generated=!portraits.some(a=>a.name.toLowerCase()===p)&&(/\b(original|custom|pixel|robot|android|avatar|8.bit|terminal)\b/i.test(p)||!!(p&&!direction.flags.size&&!portraits.some(a=>a.name.toLowerCase().split(' ').some(w=>w.length>3&&p.includes(w)))))
+ if(generated){
+  const key=p+seed
+  if(generatedKey!==key){generatedKey=key;generatedImage.src=originalAvatar(p,seed);generatedImage.onload=()=>{if(paused&&!session)draw(.48)}}
+ }
  speed=direction.speed
- $('#direction').textContent=styles[style]+' · '+direction.mood+' · 360° video'
+ $('#direction').textContent=generated?'Original character':''
  for(const b of $('#styles').children)b.setAttribute('aria-pressed',b.textContent===promptBox.value)
  captureProfiles();updateFlip();updateShare();restart()
 }
@@ -56,9 +67,28 @@ function badge(c,n,x,y,size){
  if(img?.naturalWidth)c.drawImage(img,x-size*.31,y-size*.31,size*.62,size*.62)
 }
 function face(c,t,reverse){
- const items=list(),n=items.length,art=assets[style],accent=style?'#91dfff':'#ffb388'
+ const items=list(),n=items.length,art=assets[style],portrait=portraits[portraitIndex],accent=artworkVersion===2?'#d6cfed':style?'#91dfff':'#ffb388'
  c.save()
  c.fillStyle='#0b090f';c.fillRect(0,0,720,1280)
+ if(artworkVersion===2){
+  c.save()
+  world(c,direction,t*.45,0,0)
+  const sheet=sheets[portrait.sheet]
+  if(generated&&generatedImage.naturalWidth){
+   c.save();c.globalAlpha=reverse?.26:1
+   const z=zoom(t)
+   c.translate(360,423);c.scale(z,z);c.translate(-360,-423)
+   const size=590;c.drawImage(generatedImage,65,105,size,size);c.restore()
+  }else if(sheet?.naturalWidth){
+   const tileW=sheet.naturalWidth/5,tileH=sheet.naturalHeight/5
+   c.save()
+   c.globalAlpha=reverse?.25:1
+   c.translate(360,365);c.scale(1+(zoom(t)-1)*.65,1+(zoom(t)-1)*.65);c.translate(-360,-365)
+   c.drawImage(sheet,(portrait.tile%5)*tileW+1,Math.floor(portrait.tile/5)*tileH+1,tileW-2,tileH-2,0,0,720,780)
+   c.restore()
+  }
+  c.restore()
+ }else{
  if(art.naturalWidth){
   c.save()
   c.globalAlpha=reverse?.36:1
@@ -68,8 +98,9 @@ function face(c,t,reverse){
   c.drawImage(art,art.naturalWidth-w,0,w,941,0,0,720,941*720/w)
   c.restore()
  }
+ }
  const shade=c.createLinearGradient(0,0,0,900)
- shade.addColorStop(0,'#08061099');shade.addColorStop(.23,'#0b090f00');shade.addColorStop(.56,reverse?'#0b090fc9':'#0b090f11');shade.addColorStop(.92,'#0b090f');shade.addColorStop(1,'#0b090f')
+ shade.addColorStop(0,'#08061099');shade.addColorStop(.23,'#0b090f00');shade.addColorStop(.56,reverse?'#0b090fc9':'#0b090f00');shade.addColorStop(.92,'#0b090f');shade.addColorStop(1,'#0b090f')
  c.fillStyle=shade;c.fillRect(0,0,720,1280)
  if(direction.pigment!=null||variation){
   c.save();c.globalCompositeOperation='soft-light';c.fillStyle='hsl('+(direction.pigment??rand(75)*360)+' 88% 56% / .57)';c.fillRect(0,0,720,820);c.restore()
@@ -80,7 +111,7 @@ function face(c,t,reverse){
  atmosphere(c,direction,t*speed,0,0)
  c.restore()
  if(assets[2].naturalWidth)c.drawImage(assets[2],50,48,60,60)
- imprint(c,'Socialworth',125,80,34,255)
+ imprint(c,'socialworth',125,80,30,255)
  if(!reverse)extras(c,t)
  if(reverse){
   label(c,accounts.length?'Social profiles':'Add your profiles',360,207,65)
@@ -92,21 +123,21 @@ function face(c,t,reverse){
    imprint(c,a.n,160,y-16,22,467,accent,580)
    imprint(c,accounts.length?'@'+a.id:'Your handle',160,y+15,Math.min(35,gap*.39),485)
   })
-  label(c,'Your social worth is your networth.',360,1199,43,'#fff','SerifArt',610,400)
+  label(c,'SOCIALWORTH',360,1202,22,'#bcb6cf','Inter',610,500)
  }else{
-  label(c,accounts.length?'@'+model.id:'Socialworth',360,712,42,'#fff','Display',582,650)
-  const total=!accounts.length?'Your card':model.worth==null?'Profile card':money(model.worth)
-  label(c,total,360,843,!accounts.length||model.worth==null?92:150,'white','Display',614)
+  label(c,accounts.length?'@'+model.id:'',360,756,39,'#fff','Display',582,650)
+  const total=!accounts.length?'$ —':model.worth==null?'—':money(model.worth)
+  label(c,total,360,862,!accounts.length||model.worth==null?102:150,'white','Display',614)
   const count=items.filter(a=>a.worth!=null).length
-  const detail=model.worth==null?'METRICS UNAVAILABLE':!accounts.length?'ADD YOUR PROFILE TO START':count<n?'MONTHLY EST.  ·  '+count+' OF '+n+' PRICED':items.every(a=>a.scope==='Audience only')?'MONTHLY EST.  ·  AUDIENCE ONLY':'ESTIMATED MONTHLY WORTH'
-  imprint(c,detail,360,954,25,617,accent,620,'center')
-  rect(c,79,1015,562,2,1,'#ffffff29')
+  const detail=model.worth==null?'METRICS UNAVAILABLE':!accounts.length?'MONTHLY SOCIAL WORTH':count<n?'MONTHLY EST.  ·  '+count+' OF '+n+' PRICED':items.every(a=>a.scope==='Audience only')?'MONTHLY EST.  ·  AUDIENCE ONLY':'EST. MONTHLY'
+  imprint(c,detail,360,965,22,617,accent,620,'center')
+  rect(c,120,1021,480,1,1,'#ffffff22')
   const cols=n>7?Math.ceil(n/2):n,s=n>7?65:Math.min(84,551/cols),step=s+15
   items.forEach((a,i)=>{
    const row=Math.floor(i/cols),len=Math.min(cols,n-row*cols)
    badge(c,a.n,360+(i%cols-(len-1)*.5)*step,n>7?1087+row*83:1120,s)
   })
-  if(n<=7&&accounts.length)imprint(c,n+' '+(n===1?'profile':'profiles'),360,1214,26,550,'#c7becd',500,'center')
+
  }
  c.restore()
 }
@@ -124,12 +155,26 @@ function angleAt(t){
 function scene(c,i,t){
  const angle=angleAt(t),s=Math.sin(angle),cos=Math.cos(angle)
  const a=Math.abs(cos),side=cos<0?-1:1
- const scale=.91-.15*s*s
+ const scale=.91-.18*s*s-.045*Math.sin(t*Math.PI*2)**2
  if(c===ctx)frameState={side,scale,edge:side*s,a}
  const bg=c.createRadialGradient(360,600,20,360,600,760)
- bg.addColorStop(0,style?'#43236d':'#632c21');bg.addColorStop(1,'#050408')
+ bg.addColorStop(0,'hsl('+Math.round(direction.h||254)+' 38% 22%)');bg.addColorStop(1,'#050408')
  c.fillStyle=bg;c.fillRect(0,0,720,1280)
  c.save();c.globalAlpha=.42;atmosphere(c,direction,t,0,0);c.restore()
+ if(artworkVersion===2){
+  const glow=c.createLinearGradient(0,0,720,1280)
+  glow.addColorStop(0,'#ffffff00');glow.addColorStop(Math.max(.01,Math.min(.98,t)),'#cdbbff36');glow.addColorStop(1,'#ffffff00')
+  c.fillStyle=glow;c.fillRect(0,0,720,1280)
+  if(/code|tech|robot|terminal|github|engineer|cyber|developer/i.test(promptBox.value)){
+   c.save();c.strokeStyle='hsla('+Math.round(direction.h||190)+',80%,75%,.25)';c.lineWidth=1.5
+   for(let k=0;k<14;k++){
+    const y=(k*99+t*190)%1280
+    c.beginPath();c.moveTo(0,y);c.lineTo(23+35*Math.sin(k+t*6),y);c.lineTo(65,y+22);c.stroke()
+    c.beginPath();c.moveTo(720,y+45);c.lineTo(680,y+45);c.lineTo(656,y+65);c.stroke()
+   }c.restore()
+  }
+ }
+
  painter.clearRect(0,0,720,1280);painter.save()
  painter.beginPath();painter.roundRect(0,0,720,1280,52);painter.clip()
  face(painter,t,side<0)
@@ -164,9 +209,9 @@ function flip(){
 $('#flip').onclick=flip
 canvas.onclick=cardClick
 
-promptBox.oninput=()=>{variation=0;direct()}
+promptBox.oninput=()=>{artworkVersion=2;variation=0;direct();selected=portraitIndex;rail()}
 promptBox.onkeydown=e=>{if(e.key==='Enter'&&!busy&&!e.isComposing)$('#record').click()}
-$('#random').onclick=()=>{variation++;suggest();back=false;direct()}
+$('#random').onclick=()=>{artworkVersion=2;variation++;suggest();back=false;direct();selected=portraitIndex;rail()}
 const screen=$('.screen')
 let dx=0,dy=0
 function tilt(x,y){
@@ -278,9 +323,9 @@ $('#lookup').onsubmit=async e=>{
  }finally{busy=false;link.readOnly=false;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=false;updateShare()}
 }
 
-const readyArt=Promise.allSettled([...assets,...Object.values(logos)].map(img=>img.decode()))
+const readyArt=Promise.allSettled([...assets,...sheets,...Object.values(logos)].map(img=>img.decode()))
 async function ensureArt(){
- const required=[assets[style],assets[2],...accounts.map(a=>logos[iconName(a.n)])]
+ const required=[artworkVersion===2?(generated?generatedImage:sheets[portraits[portraitIndex].sheet]):assets[style],assets[2],...accounts.map(a=>logos[iconName(a.n)])]
  await Promise.all(required.map(async img=>{
  if(img.naturalWidth)return
  try{await img.decode()}catch{img.src=img.src;await img.decode()}
@@ -352,7 +397,7 @@ $('#record').onclick=async()=>{
  s.timer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},seconds*1000+100)
  tick();await result
  if(session!==s)return
- const mime=rec.mimeType.split(';')[0],file=new File(parts,'Socialworth-'+model.id+'-'+styles[style]+(mime==='video/mp4'?'.mp4':'.webm'),{type:mime})
+ const mime=rec.mimeType.split(';')[0],file=new File(parts,'Socialworth-'+model.id+'-'+(artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+(mime==='video/mp4'?'.mp4':'.webm'),{type:mime})
  const video=document.createElement('video');video.src=videoURL=URL.createObjectURL(file);video.playsInline=video.controls=video.loop=true;video.muted=true
  player.replaceChildren(video);video.play().catch(()=>{})
  progress.textContent='Your video is ready'
@@ -373,44 +418,51 @@ const cardId=new URLSearchParams(location.search).get('c')
 const guest=cardId!==null
 let spinning=guest&&!paused,frameState=null,lastLink='',lastKey='',publishing=false
 const camera=$('#motion'),layer=$('#overlay'),strength=$('#strength')
-const subjects=[
- ['Ronin','fire'],['Nova','neon'],['Kickoff','Ronaldo gold stadium'],['Open source','GitHub code'],['Founder','LinkedIn sunrise'],['Photographer','Instagram dream'],['Night shift','X city'],['Storyteller','Reddit aurora'],['Skyline','Tokyo neon'],['First light','morning sun'],['After hours','jazz music'],['Trailblazer','forest wings']
-]
-const looks=[['Embers','red fire',4],['Blizzard','icy blue snow',2],['Monsoon','purple storm rain',3],['Halo','gold aurora',1],['Petal','pink flower',3],['Midnight','blue midnight neon',2],['Electric','violet neon fast',4],['Ice','silver winter',0],['Mist','teal slow dream',3],['Sunburst','orange sunset',1]]
-const library=subjects.flatMap(([subject,topic],j)=>looks.map(([finish,fx,m],k)=>{
- const character=j===0?0:j===1?1:(j+k)%2
- return {name:subject+' · '+finish,prompt:subject+' · '+finish+' · '+styles[character]+' '+topic+' '+fx,character,m,fx,hue:[3,193,262,42,327,218,283,0,166,20][k],overlay:j>=2&&j<=7?1+(k%3):0}
-}))
+const library=portraits.map((p,i)=>({name:p.name,prompt:p.name,character:i,m:i%5,fx:p.group,hue:(i*137)%360,overlay:0}))
 let selected=0
 function preset(i){
  selected=(i+library.length)%library.length
  const item=library[selected]
- variation=0;back=false;promptBox.value=item.prompt;camera.selectedIndex=item.m;layer.selectedIndex=item.overlay;direct();rail()
+ artworkVersion=2;variation=0;back=false;promptBox.value=item.prompt;camera.selectedIndex=item.m;layer.selectedIndex=item.overlay;direct();rail()
  $('#catalog').close();if($('#search').value)$('#search').value=''
 }
 function tile(i,small){
  const item=library[i],b=document.createElement('button'),art=document.createElement('span')
  b.className='swatch';b.title=item.name;b.setAttribute('aria-label',item.name);b.setAttribute('aria-pressed',String(promptBox.value===item.prompt))
- art.style.backgroundImage='linear-gradient(0deg,hsl('+item.hue+' 92% 44% / .68), transparent 85%),url('+assets[item.character].src+')'
- art.style.filter=item.hue===0?'grayscale(1)':'hue-rotate('+(item.hue-(item.character?240:10))+'deg)'
+ const p=portraits[item.character]
+ art.style.backgroundImage='url('+p.src+')'
+ art.style.backgroundSize='500% 500%'
+ art.style.backgroundPosition=(p.tile%5)*25+'% '+Math.floor(p.tile/5)*25+'%'
  b.append(art);if(!small)b.append(item.name);b.onclick=()=>preset(i);return b
 }
 function rail(){
  const buttons=[-1,1].map(d=>{
  const b=document.createElement('button');b.textContent=d>0?'⌄':'⌃';b.setAttribute('aria-label',d>0?'Next style':'Previous style');b.onclick=()=>preset(selected+d);return b
  })
- $('#rail').replaceChildren(buttons[0],...[-1,0,1].map(d=>tile((selected+d+120)%120,true)),buttons[1])
+ $('#rail').replaceChildren(buttons[0],...[-1,0,1].map(d=>tile((selected+d+library.length)%library.length,true)),buttons[1])
 }
 function gallery(){
  const q=$('#search').value.toLowerCase().trim()
- const tiles=library.flatMap((a,i)=>a.prompt.toLowerCase().includes(q)?[tile(i,false)]:[])
+ const tiles=library.flatMap((a,i)=>(a.prompt+" "+a.fx+" "+portraits[i].tags).toLowerCase().includes(q)?[tile(i,false)]:[])
  $('#grid').replaceChildren(...(tiles.length?tiles:['Try a mood, color or platform.']))
 }
 $('#browse').onclick=()=>{gallery();$('#catalog').showModal()}
 $('#search').oninput=gallery
-$('#effects').onclick=()=>$('#controls').showModal()
+$('#effects').onclick=()=>{visualEffects();$('#controls').showModal()}
 document.querySelectorAll('.dismiss').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 for(const el of [camera,layer,strength])el.oninput=()=>{direct();updateShare()}
+function visualEffects(){
+ for(const [select,id,names] of [[camera,'cameraChoices',['Still','Push in','Pull out','Breathe','Rhythm']],[layer,'overlayChoices',['Clean','Profile','Message','Both','Live view']]]){
+  const root=$('#'+id)
+  root.replaceChildren(...names.map((name,i)=>{
+   const button=document.createElement('button'),demo=document.createElement('span'),frame=document.createElement('i')
+   button.type='button';button.className='effectTile';button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',i===select.selectedIndex)
+   demo.className='effectDemo '+(select===camera?'motion'+i:'detail'+i);frame.className='miniCard';demo.append(frame)
+   button.append(demo,name);button.onclick=()=>{select.selectedIndex=i;direct();visualEffects()}
+   return button
+  }))
+ }
+}
 function cheer(){
  const tech=accounts.some(a=>['GitHub','GitLab','DEV Community'].includes(a.n))
  if(/ronaldo|cr7|football|messi|kickoff/i.test(promptBox.value))return tech?'Train like Ronaldo. Ship one small fix today and enjoy the win.':'Take a cue from Ronaldo. Practice one move today. Enjoy getting better.'
@@ -475,7 +527,7 @@ function zoom(t){
  return 1+Number(strength.value)*.003*values[camera.selectedIndex]
 }
 function snapshot(){
- return JSON.stringify({accounts:accounts.map(({id,n,u,worth,scope})=>({id,n,u,worth,scope})),theme:promptBox.value,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value)})
+ return JSON.stringify({accounts:accounts.map(({id,n,u,worth,scope})=>({id,n,u,worth,scope})),theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value)})
 }
 function updateShare(){
  if(guest)return
@@ -483,7 +535,7 @@ function updateShare(){
  $('#publish').disabled=busy||!accounts.length||publishing
  $('#publish').textContent=same?'Copy link':'Create link'
  $('#openLink').hidden=!same;$('#publicURL').hidden=!same
- $('#shareStatus').textContent=same?'Anyone with this link can view your card.':'Includes your profile links, estimates and inspiration.'
+ $('#shareStatus').textContent=same?'Anyone with this link can view your card.':'Anyone with the link can view your card.'
  $('#publish').parentElement.hidden=!accounts.length
  for(const b of [$('#saveImage'),$('#record')])b.disabled=busy||!accounts.length
 }
@@ -518,7 +570,7 @@ async function showShared(){
  const r=await fetch('/api/cards/'+cardId)
  if(!r.ok)throw Error()
  const data=await r.json()
- sessionSeed=data.sessionSeed;variation=data.variation;promptBox.value=data.theme
+ artworkVersion=data.artworkVersion||1;sessionSeed=data.sessionSeed;variation=data.variation;promptBox.value=data.theme
  camera.selectedIndex=data.motion;layer.selectedIndex=data.overlay;strength.value=data.strength
  accounts.push(...data.accounts)
  refresh()
@@ -567,12 +619,12 @@ const galleryPeople=[
  ['X','Pieter Levels','https://x.com/levelsio','Build in public. Show what changed since yesterday.',63],
  ['Instagram','Peter McKinnon','https://www.instagram.com/petermckinnon/','Tell a story in three frames. Start with the light.',53],
  ['Reddit','Poem_for_your_sprog','https://www.reddit.com/user/Poem_for_your_sprog/','Find a thread you love. Add a reply only you could write.',75],
- ['GitHub','Sindre Sorhus','https://github.com/sindresorhus','Make a tiny tool for a problem you keep facing.',38]
+ ['GitHub','Sindre Sorhus','https://github.com/sindresorhus','Make a tiny tool for a problem you keep facing.',41]
 ]
 function people(){
  for(const [platform,name,url,copy,index] of galleryPeople){
  const card=document.createElement('article'),person=document.createElement('a'),desc=document.createElement('p'),b=document.createElement('button'),icon=document.createElement('img')
- card.style.backgroundImage='linear-gradient(transparent 8%,#09090cbf 38%,#0f0f15 63%), url('+assets[library[index].character].src+')'
+ const p=portraits[index];card.style.backgroundImage='linear-gradient(transparent 8%,#09090caa 38%,#0f0f15 63%), url('+p.src+')';card.style.backgroundPosition='center, '+(p.tile%5)*25+'% '+Math.floor(p.tile/5)*25+'%';card.style.backgroundSize='100% 100%,500% 500%'
  card.style.setProperty('--tone',library[index].hue)
  icon.src=logos[iconName(platform)].src;icon.alt=platform
  person.href=url;person.target='_blank';person.rel='noopener noreferrer';person.append(icon,name)
@@ -582,4 +634,4 @@ function people(){
 }
 
 
-state();if(guest){showShared()}else{people();rail();suggest();direct();draw(.48)};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
+visualEffects();state();if(guest){showShared()}else{people();suggest();direct();selected=portraitIndex;rail();draw(.48)};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)

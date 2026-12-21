@@ -23,6 +23,11 @@ await fs.mkdir(dest+'/client',{recursive:true})
 if(cards){
  const files='brand/mark.svg inter.woff2 font-license.txt fonts icons LICENSE.md higgsfield.mjs HIGGSFIELD-LICENSE.txt ocr word2vec-license.txt'.split(' ')
  for(const f of files)await fs.cp('web/'+f,dest+'/client/'+f,{recursive:true})
- for(const f of ['ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
+ for(const f of ['artwork.js','credits.txt','ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
 }else await fs.cp('web',dest+'/client',{recursive:true})
 await build({stdin:{contents:sources,resolveDir:root,sourcefile:'ranking-entry.js'},bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:dest+'/server/index.js',external:['canvas'],minify:false,define:{'process.env.NODE_ENV':'"production"'}})
+
+if(cards){
+ for(const name of ['art','licenses'])await fs.cp('creator/'+name,dest+'/client/'+name,{recursive:true})
+ await build({entryPoints:['creator/generator-source.js'],bundle:true,format:'esm',platform:'browser',minify:true,outfile:dest+'/client/generator.js'})
+}

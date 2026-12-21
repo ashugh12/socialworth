@@ -1,0 +1,6 @@
+Character generator: DiceBear v9.4.3 (MIT) https://github.com/dicebear/dicebear
+Adventurer: Lisa Wischofsky, CC BY 4.0, https://www.dicebear.com/styles/adventurer/
+Bottts: Pablo Stanley, free for personal and commercial use, https://www.dicebear.com/styles/bottts/
+Pixel Art: Florian Körner, CC0 1.0, https://www.dicebear.com/styles/pixel-art/
+See licenses/ for the distributed license texts.
+Portrait collection: original generated illustrations.

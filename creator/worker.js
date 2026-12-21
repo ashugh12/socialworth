@@ -83,7 +83,7 @@ function cleanSnapshot(body){
   return {u:p.u,n:p.n,id,worth,scope:a.scope==='Audience only'?'Audience only':'Estimate'}
  })
  const num=(v,hi)=>Number.isInteger(v)&&v>=0&&v<=hi?v:0
- return {accounts,theme:String(body.theme||'').slice(0,120),variation:num(body.variation,1000000),sessionSeed:num(body.sessionSeed,4294967295),motion:num(body.motion,4),overlay:num(body.overlay,4),strength:num(body.strength,100)}
+ return {accounts,artworkVersion:body.artworkVersion===2?2:1,theme:String(body.theme||'').slice(0,120),variation:num(body.variation,1000000),sessionSeed:num(body.sessionSeed,4294967295),motion:num(body.motion,4),overlay:num(body.overlay,4),strength:num(body.strength,100)}
 }
 async function production(request,env){
  const {pathname:path,origin}=new URL(request.url),db=env.DB,now=Date.now()
