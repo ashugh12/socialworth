@@ -27,19 +27,20 @@ function rankMetric(x){
  return Math.round(estimate.raw*100)/100
 }
 async function measure(profile){
- let info,scope
+ let info,scope,film=null
  if(profile.live){
   info=await readProfile(profile)
   scope='Public API'
  }else{
   const page=await readPublicSocial(profile)
+  if(filmPlatforms.has(profile.n))film={posts:filmItems(page.filmPosts||[],profile.n),source:page.source}
   if(page.blocked||(!page.xRows?.length && !(page.audience>0)))throw Error(profile.n+' did not expose recent public performance metrics. Try another profile.')
   info={...profile,a:page.audience,checked:new Date().toISOString(),e:0,xRows:page.xRows,scan:page.scan,reachOnly:true}
   scope=page.xRows?.length?'Visible activity':'Audience only'
  }
  const sample=xSample(info)
  const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,repositoryStars:info.track?.stars??null}
- return {worth:rankMetric(info),scope,summary}
+ return {worth:rankMetric(info),scope,summary,film}
 }
 function json(value,status=200){
  return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}})
@@ -181,8 +182,168 @@ async function githubFilmData(request){
 }
 
 
+// Short, attributable excerpts from public profile pages. No invented engagement.
+const filmPlatforms=new Set(['X','LinkedIn','Instagram','Reddit'])
+function excerpt(v,n=170){
+ return typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):''
+}
+function filmImage(value,platform){
+ try{
+  const u=new URL(value)
+  if(u.protocol!=='https:'||u.username||u.password||u.port||u.href.length>1400)return null
+  const host=u.hostname.toLowerCase()
+  const domains={X:['pbs.twimg.com'],LinkedIn:['media.licdn.com','media-exp1.licdn.com','media-exp2.licdn.com'],Instagram:['cdninstagram.com','fbcdn.net'],Reddit:['i.redd.it','preview.redd.it','external-preview.redd.it','styles.redditmedia.com']}
+  if(!domains[platform]?.some(d=>host===d||host.endsWith('.'+d)))return null
+  return u.href
+ }catch{return null}
+}
+function imageFrom(node,platform){
+ const values=[]
+ if(typeof node==='string')values.push(node)
+ else if(Array.isArray(node))for(const n of node){const v=imageFrom(n,platform);if(v)return v}
+ else if(node&&typeof node==='object'){
+  for(const k of ['url','contentUrl','thumbnailUrl','display_url','src','uri'])if(node[k])values.push(node[k])
+  if(node.candidates)values.push(...node.candidates.map(n=>n.url))
+ }
+ return values.map(v=>filmImage(v,platform)).find(Boolean)||null
+}
+function filmItems(rows,platform){
+ return rows.filter(r=>r&&r.text||r?.image||r?.url).slice(0,4).map(r=>({
+  text:excerpt(r.text),image:filmImage(r.image,platform),url:typeof r.url==='string'?r.url.slice(0,350):null,
+  at:Number.isFinite(r.at)?r.at:null,likes:numericMetric(r.likes),replies:numericMetric(r.replies),reposts:numericMetric(r.reposts),views:numericMetric(r.views),score:numericMetric(r.score),
+  comment:excerpt(r.comment,110),commentAuthor:excerpt(r.commentAuthor,35)
+ }))
+}
+function filmComment(post){
+ const list=[post.comment||[]].flat().filter(c=>c&&typeof c==='object'&&typeof c.text==='string')
+ const c=list[0]
+ return c?{comment:excerpt(c.text,110),commentAuthor:excerpt(c.author?.name||c.author?.alternateName,35)}:{}
+}
+function parseInstagramPublic(html,item){
+ const root=publicDocument(html),handle=item.id.toLowerCase()
+ const desc=root.querySelector('meta[property="og:description"],meta[name="description"]')?.getAttribute('content')||''
+ const userMatch=desc.toLowerCase().includes('@'+handle)
+ const counter=desc.match(/([\d,.]+[KMB]?)\s+Followers/i)
+ let audience=userMatch&&counter?publicCount(counter[1]):null,identity=userMatch
+ const rows=[],seen=new Set()
+ function visit(node){
+  if(!node||typeof node!=='object')return
+  if(node.username?.toLowerCase()===handle){
+   identity=true
+   const followers=numericMetric(node.follower_count??node.edge_followed_by?.count)
+   if(followers!=null)audience=followers
+  }
+  const media=node.node||node
+  const owner=media.owner?.username||media.user?.username
+  const code=media.shortcode||media.code
+  if(owner?.toLowerCase()===handle&&typeof code==='string'&&/^[\w-]{5,30}$/.test(code)&&!seen.has(code)){
+   seen.add(code)
+   const raw=media.taken_at_timestamp??media.taken_at
+   const at=Number.isFinite(raw)?raw*1000:null
+   const caption=media.caption?.text||media.edge_media_to_caption?.edges?.[0]?.node?.text||''
+   const comments=media.edge_media_to_comment?.edges||media.edge_media_to_parent_comment?.edges||[]
+   const comment=comments.find(x=>x?.node?.text)?.node
+   const image=imageFrom(media.image_versions2||media.display_url||media.thumbnail_src,'Instagram')
+   const row={id:code,url:'https://www.instagram.com/p/'+code+'/',at,likes:numericMetric(media.like_count??media.edge_liked_by?.count??media.edge_media_preview_like?.count),replies:numericMetric(media.comment_count??media.edge_media_to_comment?.count),views:numericMetric(media.video_view_count??media.play_count),reposts:null,text:excerpt(caption),image,comment:excerpt(comment?.text,110),commentAuthor:excerpt(comment?.owner?.username,35)}
+   if(row.text||row.image||row.likes!=null||row.replies!=null)rows.push(row)
+  }
+  Object.values(node).forEach(visit)
+ }
+ for(const script of root.querySelectorAll('script[type="application/json"],script[type="application/ld+json"]')){
+  if(!script.textContent.includes(handle)&&!script.textContent.includes('shortcode')&&!script.textContent.includes('username'))continue
+  try{visit(JSON.parse(script.textContent))}catch{}
+ }
+ rows.sort((a,b)=>(b.at||0)-(a.at||0))
+ if(!identity&&!rows.length)return {blocked:true,source:'Jina Reader',note:'Instagram public content unavailable',filmPosts:[]}
+ const measured=rows.filter(row=>row.at!=null&&[row.likes,row.replies,row.views].some(Number.isFinite))
+ return scanResult(audience,measured,rows.map(r=>({text:r.text})), 'Instagram visible posts and engagement. Private insights are unavailable.',{filmPosts:filmItems(rows,'Instagram')})
+}
+async function redditPublicJson(item){
+ const u='https://www.reddit.com/user/'+encodeURIComponent(item.id)
+ async function read(path){
+  const r=await fetch(u+path,{headers:{'Accept':'application/json','User-Agent':'Socialworth public profile viewer'},signal:AbortSignal.timeout(9000)})
+  if(!r.ok)throw Error('Reddit listing unavailable')
+  const data=await r.json();return data?.data?.children||[]
+ }
+ const [posts,comments]=await Promise.allSettled([read('/submitted.json?limit=6&sort=new'),read('/comments.json?limit=5&sort=new')])
+ const rows=[]
+ if(posts.status==='fulfilled')for(const {data:d} of posts.value){
+  if(d?.author?.toLowerCase()!==item.id||d.over_18||!/^\/r\/[\w]+\/comments\/[\w]+\//.test(d.permalink||''))continue
+  rows.push({id:d.id,url:'https://www.reddit.com'+d.permalink,at:d.created_utc*1000,text:excerpt(d.title+(d.selftext?' · '+d.selftext:'')),image:imageFrom(d.preview?.images?.[0]?.source?.url?.replace(/&amp;/g,'&')||d.url,'Reddit'),score:numericMetric(d.score),replies:numericMetric(d.num_comments),likes:null,reposts:null,views:null})
+ }
+ const replies=[]
+ if(comments.status==='fulfilled')for(const {data:d} of comments.value){
+  if(d?.author?.toLowerCase()!==item.id||d.body==='[deleted]'||d.body==='[removed]'||d.over_18||!/^\/r\/[\w]+\/comments\/[\w]+\//.test(d.permalink||''))continue
+  replies.push({text:excerpt(d.body,120),commentAuthor:item.id,url:'https://www.reddit.com'+d.permalink,at:d.created_utc*1000,score:numericMetric(d.score),kind:'Comment'})
+ }
+ return {filmPosts:filmItems(rows,'Reddit'),comments:replies.slice(0,3)}
+}
+async function enrichPublicPost(item,post){
+ if(!post?.url)return null
+ let url
+ try{url=new URL(post.url)}catch{return null}
+ const prof=new URL(item.u).pathname.toLowerCase().replace(/\/$/,'')
+ const valid=item.n==='LinkedIn'&&/^https:\/\/(www\.)?linkedin\.com\/posts\/[\w%.-]+$/.test(url.href)
+  ||item.n==='X'&&url.hostname==='x.com'&&new RegExp('^/'+item.id+'/status/\\d+$','i').test(url.pathname)
+  ||item.n==='Instagram'&&url.hostname==='www.instagram.com'&&/^\/p\/[\w-]+\/$/.test(url.pathname)
+ if(!valid)return null
+ const r=await fetch('https://r.jina.ai/'+url.href,{headers:{'X-Respond-With':'html'},credentials:'omit',signal:AbortSignal.timeout(12000)})
+ if(!r.ok)return null
+ const root=publicDocument(await r.text())
+ const nodes=[]
+ function visit(node){
+  if(!node||typeof node!=='object')return
+  if(node['@type'])nodes.push(node)
+  Object.values(node).forEach(visit)
+ }
+ for(const script of root.querySelectorAll('script[type="application/ld+json"]'))try{visit(JSON.parse(script.textContent))}catch{}
+ const match=nodes.find(n=>{
+  try{
+   const canonical=new URL(n['@id']||n.mainEntityOfPage||n.url)
+   const author=new URL(n.author?.url)
+   return ['SocialMediaPosting','DiscussionForumPosting'].includes(n['@type'])&&canonical.pathname.replace(/\/$/,'')===url.pathname.replace(/\/$/,'')&&author.pathname.toLowerCase().replace(/\/$/,'')===prof
+  }catch{return false}
+ })
+ if(!match)return null
+ const comment=filmComment(match)
+ return {text:post.text||excerpt(match.text||match.headline),image:post.image||imageFrom(match.image||match.associatedMedia,item.n),...comment}
+}
+async function socialFilmData(request){
+ const item=publicProfile(new URL(request.url).searchParams.get('url'))
+ if(!filmPlatforms.has(item.n))return json({},400)
+ const result=await Promise.allSettled([readPublicSocial(item),...(item.n==='Reddit'?[redditPublicJson(item)]:[])])
+ const page=result[0].status==='fulfilled'?result[0].value:null
+ const extra=result[1]?.status==='fulfilled'?result[1].value:null
+ const posts=extra?.filmPosts?.length?extra.filmPosts:filmItems(page?.filmPosts||[],item.n)
+ if(posts[0]&&['LinkedIn','X','Instagram'].includes(item.n)){
+  try{const detail=await enrichPublicPost(item,posts[0]);if(detail)posts[0]={...posts[0],...detail}}catch{}
+ }
+ const sample=xSample({n:item.n,xRows:page?.xRows||[]})
+ const summary={audience:page?.audience??null,posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null,score:sample?.score??null}
+ return json({handle:item.id,platform:item.n,posts,comments:extra?.comments||[],summary,source:extra?.filmPosts?.length?'Reddit public listing':page?.source||null})
+}
+async function socialFilmImage(request){
+ const q=new URL(request.url).searchParams,url=filmImage(q.get('url'),q.get('platform'))
+ if(!url)return new Response(null,{status:400})
+ const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(9000),headers:{Accept:'image/jpeg,image/png,image/webp'}})
+ if(!res.ok)return new Response(null,{status:404})
+ const type=res.headers.get('content-type')?.split(';')[0]
+ if(!['image/jpeg','image/png','image/webp'].includes(type)||Number(res.headers.get('content-length'))>2000000)return new Response(null,{status:415})
+ // Bound streamed bytes even when upstream omits Content-Length.
+ const reader=res.body.getReader(),chunks=[];let length=0
+ while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>2000000){await reader.cancel();return new Response(null,{status:413})}chunks.push(value)}
+ return new Response(new Blob(chunks,{type}),{headers:{'Content-Type':type,'Cache-Control':'public,max-age=300','X-Content-Type-Options':'nosniff'}})
+}
+
+
 export default {
  async fetch(request,env){
+  const path=new URL(request.url).pathname
+  if(path==='/api/social-film'||path==='/api/social-film-image'){
+   if(request.method!=='GET')return json({},405)
+   try{return path==='/api/social-film'?await socialFilmData(request):await socialFilmImage(request)}
+   catch{return json({error:'Public content unavailable'},422)}
+  }
   if(new URL(request.url).pathname==="/api/github-film"){
    if(request.method!=="GET")return json({},405)
    try{return await githubFilmData(request)}catch{return json({error:"Could not read public GitHub activity."},422)}

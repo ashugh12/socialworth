@@ -139,7 +139,7 @@ async function readXRows(canvas,worker,handle){
  nums.push(Math.round(+v[1]*({K:1e3,M:1e6,B:1e9}[v[2]]||1)))
  }
  await worker.setParameters({tessedit_char_whitelist:''})
- if(nums.length===4){let [replies,reposts,likes,views]=nums;rows.push({at:+d,replies,reposts,likes,views})}
+ if(nums.length===4){let [replies,reposts,likes,views]=nums;rows.push({at:+d,replies,reposts,likes,views,bounds:{x:0,y:top+1,width:612,height:end-top-1}})}
  }
  return rows
 }
@@ -196,7 +196,7 @@ if(item.n==='X'){
  }
  return {blocked:true,audience:null}
 }
-return {blocked:blocked||text.length<15,audience:Number.isFinite(audience)&&audience<=1e10?audience:null,scan:inspectContent(text.split('\n').map(text=>({text})))}
+return {blocked:blocked||text.length<15,identity:text.toLowerCase().includes(item.id.toLowerCase()),audience:Number.isFinite(audience)&&audience<=1e10?audience:null,scan:inspectContent(text.split('\n').map(text=>({text})))}
 }
 return await Promise.race([job(),new Promise((_,fail)=>timer=setTimeout(()=>fail(Error('Reading timed out')),32000))])
 }finally{clearTimeout(timer);if(worker)worker.terminate()}

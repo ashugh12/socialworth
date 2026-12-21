@@ -1,3 +1,4 @@
+import {drawSocialFrame} from './social-film.js'
 import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
@@ -57,8 +58,70 @@ function fetchTech(account){
  }
  return techCache.get(account.u)
 }
+const socialPlatforms=new Set(['X','LinkedIn','Instagram','Reddit'])
+const socialTasks=new Map(),verifiedCaptures=new Map()
+const socialAccounts=()=>{
+ const found=new Set()
+ return accounts.filter(a=>socialPlatforms.has(a.n)&&!found.has(a.n)&&found.add(a.n))
+}
+const socialSeconds=()=>socialAccounts().length*5
+function publicPostImage(post,account){
+ if(!post.image)return Promise.resolve(null)
+ return fetch('/api/social-film-image?platform='+encodeURIComponent(account.n)+'&url='+encodeURIComponent(post.image),{signal:AbortSignal.timeout(10000)})
+ .then(r=>r.ok?r.blob():null).then(b=>b?createImageBitmap(b):null).catch(()=>null)
+}
+async function screenshotProof(account){
+ if(verifiedCaptures.has(account.u))return verifiedCaptures.get(account.u)
+ try{
+  const res=await fetch('https://image.thum.io/get/width/1200/'+(account.n==='X'?'fullpage/':'crop/900/')+'maxAge/1/noanimate/'+account.u,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
+  if(!res.ok)return null
+  const blob=await res.blob()
+  tools??=Promise.all([load('/ocr/tesseract.min.js'),load('/ocr-read.js')]);await tools
+  const read=await readWindow(blob,account)
+  if(read.blocked)return null
+  if(account.n==='X'){
+   const row=read.xRows?.find(r=>r.bounds)
+   if(!row)return null
+   const bmp=await createImageBitmap(blob)
+   try{
+    const b=row.bounds,x=Math.round(bmp.width*.135)+b.x,y=b.y
+    if(x+b.width<=bmp.width&&y+b.height<=bmp.height){
+     const proof=await createImageBitmap(bmp,x,y,b.width,Math.min(b.height,520))
+     verifiedCaptures.set(account.u,proof);return proof
+    }
+   }finally{bmp.close()}
+  }else if(read.identity){
+   const picture=await createImageBitmap(blob)
+   verifiedCaptures.set(account.u,picture);return picture
+  }
+ }catch{}
+ return null
+}
+function beginSocial(account){
+ if(!socialTasks.has(account.u)){
+  const task=(async()=>{
+   let data={posts:account.film?.posts||[],comments:[],summary:account.summary||{}}
+   // Use the public listing if the valuation did not already collect usable evidence.
+   if(!data.posts.length||account.n==='Reddit'||account.n==='LinkedIn'||account.n==='Instagram'){
+    try{
+     const r=await fetch('/api/social-film?url='+encodeURIComponent(account.u),{signal:AbortSignal.timeout(27000)})
+     if(r.ok){const next=await r.json();data={posts:next.posts?.length?next.posts:data.posts,comments:next.comments||[],summary:next.summary||data.summary}}
+    }catch{}
+   }
+   await Promise.all(data.posts.slice(0,2).filter(p=>p.image).map(async p=>{p.bitmap=await publicPostImage(p,account)}))
+   const post=data.posts[0]
+   let capture=verifiedCaptures.get(account.u)||null
+   if(!post?.bitmap&&!post?.text&&!data.comments.length)capture=await screenshotProof(account)
+   return {account,data,capture}
+  })().catch(()=>({account,data:{posts:[],comments:[],summary:account.summary||{}},capture:null}))
+  socialTasks.set(account.u,task)
+ }
+ return socialTasks.get(account.u)
+}
+
+
 function cardSeconds(){return accounts.length>6?12:accounts.length>3?9:7}
-function filmSeconds(){return cardSeconds()+(techAccount()?7:0)}
+function filmSeconds(){return Math.ceil(cardSeconds()+socialSeconds()+(techAccount()?7:0))}
 function direct(){
  const p=promptBox.value.trim().toLowerCase()
  seed=hash(p+list().map(x=>x.id+x.n).join('/')+variation+sessionSeed)
@@ -74,7 +137,7 @@ function direct(){
  speed=direction.speed
  $('#direction').textContent=generated?'Original character':''
  for(const b of $('#styles').children)b.setAttribute('aria-pressed',b.textContent===promptBox.value)
- fetchTech(techAccount());captureProfiles();updateFlip();updateShare();restart()
+ fetchTech(techAccount());if(!guest)for(const a of socialAccounts())beginSocial(a);captureProfiles();updateFlip();updateShare();restart()
 }
 function suggest(){
  $('#styles').replaceChildren(...ideas.map(text=>{
@@ -220,7 +283,7 @@ function scene(c,i,t){
  }
 }
 function updateFlip(){
- $('#duration').textContent=filmSeconds()+' sec · '+(techAccount()?'Tech film':'360°')
+ $('#duration').textContent=filmSeconds()+' sec · '+(techAccount()?'Tech film':socialAccounts().length?'Social film':'360°')
  $('#flip').textContent=spinning?'Flip card':back?'Show worth':'Show profiles'
  $('#flip').setAttribute('aria-pressed',String(back))
  $('#saveImage').textContent=back?'Save back':'Save card'
@@ -270,7 +333,7 @@ async function screenshot(m){
  if(!res.ok)return
  tools??=Promise.all([load('/ocr/tesseract.min.js'),load('/ocr-read.js')])
  await tools
- const page=await readWindow(await res.blob(),m)
+ const blob=await res.blob(),page=await readWindow(blob,m)
  if(page.blocked||(!page.xRows?.length&&!(page.audience>0)))return
  const x={...m,a:page.audience,xRows:page.xRows,reachOnly:true,e:0}
  const value=quote(x).raw
@@ -278,6 +341,16 @@ async function screenshot(m){
  m.worth=value;m.scope=x.xRows.length?'Visible X posts':'Audience only'
  const sample=xSample(x)
  m.summary={posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null}
+ const row=page.xRows?.find(r=>r.bounds)
+ if(row){
+  try{
+   const b=row.bounds,bmp=await createImageBitmap(blob)
+   try{
+    const x=Math.round(bmp.width*.135)+b.x
+    if(x+b.width<=bmp.width&&b.y+b.height<=bmp.height)verifiedCaptures.set(m.u,await createImageBitmap(bmp,x,b.y,b.width,Math.min(b.height,520)))
+   }finally{bmp.close()}
+  }catch{}
+ }
  }
 }
 function refresh(){
@@ -408,6 +481,15 @@ $('#record').onclick=async()=>{
  let techData=null
  if(tech){progress.textContent='Reading public projects…';techData=await fetchTech(tech);if(session!==s)return}
  const xAccount=accounts.find(a=>a.n==='X')
+ let socialStages=[]
+ if(socialAccounts().length){
+  progress.textContent='Preparing public posts…'
+  socialStages=await Promise.all(socialAccounts().map(beginSocial))
+  if(session!==s)return
+ }
+ const socialCard=document.createElement('canvas')
+ socialCard.width=720;socialCard.height=1280
+ const socialCtx=socialCard.getContext('2d')
 
  const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
  if(!type)throw Error()
@@ -422,7 +504,13 @@ $('#record').onclick=async()=>{
  if(techData&&elapsed<intro)developerShot(g,techData,xAccount,elapsed,logos.github)
  else{
   const ct=Math.max(0,Math.min(1,(elapsed-intro)/(seconds-intro)))
-  scene(g,style,ct,shift,model)
+  const socialSpan=socialStages.length*5,tCard=elapsed-intro
+  const first=(seconds-intro-socialSpan)/2
+  if(socialStages.length&&tCard>=first&&tCard<first+socialSpan){
+   const pos=(tCard-first)/5,index=Math.min(socialStages.length-1,Math.floor(pos)),stage=socialStages[index]
+   scene(socialCtx,style,ct,shift,model)
+   drawSocialFrame(g,socialCard,stage,pos-index,logos[iconName(stage.account.n)])
+  }else scene(g,style,ct,shift,model)
  }
  }
  render(0)
