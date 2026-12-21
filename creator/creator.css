@@ -27,3 +27,21 @@ nav{display:flex;align-items:center;gap:18px}#help{background:transparent;width:
 .screen:before{background:linear-gradient(120deg,#c498fe,#564484,#272035);transform:translateZ(-7px);box-shadow:0 25px 55px #0008}
 .screen:after{background:radial-gradient(circle at var(--lx) var(--ly),#ffffff30,#ddbaff12 27%,transparent 60%);opacity:0;transition:opacity .3s;transform:translateZ(1px)}.screen.tilted:after{opacity:1}#pause{transform:translateZ(2px)}
 @media(max-width:480px){nav{gap:7px}#styles button{font-size:13px;padding:8px 10px}#styles{margin-bottom:0}#inspiration{font-size:16px}#guide p{font-size:14px}#lookup input{padding-inline:12px}}
+#add{font-size:24px;color:#eee;background:#33313a;padding:0;width:43px;height:43px;flex-shrink:0}
+#accounts{display:grid;margin:0;padding:0;list-style:none;gap:2px;max-height:280px;overflow:auto}
+#accounts li{display:flex;align-items:center;border-bottom:1px solid #ffffff1a;padding:10px 2px;gap:12px;font-size:14px}
+#accounts a{flex:1;min-width:0;justify-content:start;gap:12px}
+#accounts a>span{display:grid;min-width:0;gap:3px}
+#accounts strong{font-weight:600}
+#accounts a span span{color:#beb9c6;overflow-wrap:anywhere}
+#accounts img{width:34px;height:34px;background:white;padding:7px;border-radius:10px}
+#accounts button{width:32px;height:32px;flex:none;font-size:20px;background:none;color:#ddd}
+#accounts a:hover strong{text-decoration:underline}
+#summary{color:#dad0f3;font-weight:550}
+#flip{font-size:13px;color:#d6bbff;background:transparent;padding:7px 0;border-radius:0}
+.foot{margin:7px 0;gap:5px;flex-wrap:wrap;justify-content:space-between;font-size:13px}
+.foot label{display:flex;align-items:center;gap:2px}
+@media(max-width:970px){.foot,#flip{font-size:12px}}
+#preview{cursor:pointer}
+@media(min-width:831px){.stage{align-self:start;position:sticky;top:22px}}
+@media(max-width:520px){#lookup input{font-size:15px}#lookup svg{margin-left:4px}#lookup input::placeholder{font-size:13px}}
