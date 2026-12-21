@@ -152,6 +152,7 @@ function parseTikTok(html,item){
 }
 async function readPublicSocial(item){
   if(item.n==='X')return readPublicX(item)
+  if(item.n==='Instagram'){try{return await readInstagramEmbed(item)}catch{}}
   const url=publicSocialUrl(item)
   const response=await fetch('https://r.jina.ai/'+url,{headers:{'X-Respond-With':'html'},credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(22000)})
   if(!response.ok)throw Error('Public reader unavailable')

@@ -67,8 +67,8 @@ const socialAccounts=()=>{
 const socialSeconds=()=>socialAccounts().length*5
 function publicPostImage(post,account){
  if(!post.image)return Promise.resolve(null)
- return fetch('/api/social-film-image?platform='+encodeURIComponent(account.n)+'&url='+encodeURIComponent(post.image),{signal:AbortSignal.timeout(10000)})
- .then(r=>r.ok?r.blob():null).then(b=>b?createImageBitmap(b):null).catch(()=>null)
+  const loadImage=url=>fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.blob():null).then(b=>b&&b.size<=2000000?createImageBitmap(b):null).catch(()=>null)
+ return loadImage('/api/social-film-image?platform='+encodeURIComponent(account.n)+'&url='+encodeURIComponent(post.image)).then(img=>img||loadImage(post.image))
 }
 async function screenshotProof(account){
  if(verifiedCaptures.has(account.u))return verifiedCaptures.get(account.u)
@@ -105,14 +105,14 @@ function beginSocial(account){
    if(!data.posts.length||account.n==='Reddit'||account.n==='LinkedIn'||account.n==='Instagram'){
     try{
      const r=await fetch('/api/social-film?url='+encodeURIComponent(account.u),{signal:AbortSignal.timeout(27000)})
-     if(r.ok){const next=await r.json();data={posts:next.posts?.length?next.posts:data.posts,comments:next.comments||[],summary:next.summary||data.summary,valuation:next.valuation}}
+     if(r.ok){const next=await r.json();data={posts:next.posts?.length?next.posts:data.posts,comments:next.comments||[],summary:next.summary||data.summary,valuation:next.valuation,source:next.source}}
     }catch{}
    }
-   if(!data.posts.length&&account.n!=='Reddit'){
+   if(!data.posts.length&&!data.comments.length){
     try{
      const {recoverFilm}=await import('./social-recover.js')
      const next=await recoverFilm(account)
-     if(next.posts?.length)data={...data,posts:next.posts,comments:next.comments||[],valuation:next.valuation||data.valuation}
+     if(next.posts?.length||next.comments?.length)data={...data,posts:next.posts||[],comments:next.comments||[],valuation:next.valuation||data.valuation,source:next.source||data.source}
     }catch{}
    }
    await Promise.all(data.posts.slice(0,2).filter(p=>p.image).map(async p=>{p.bitmap=await publicPostImage(p,account)}))

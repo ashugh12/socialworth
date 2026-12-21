@@ -60,7 +60,8 @@ export function drawSocialFrame(c,card,stage,local,logo){
  const post=comment?null:posts[local>.56&&posts.length>1?1:0]||null
  const visual=comment?null:post?.bitmap||stage.capture
  const content=comment?.text||post?.text||''
- const caption=comment?'Public comment':post?'Public post':stage.capture?(account.n==='X'?'Visible post screenshot · excerpt':'Public profile view'):'Public activity'
+ const archived=(comment||post)?.archived===true
+ const caption=archived?(comment?'Archived comment':'Archived post'):comment?'Public comment':post?'Public post':stage.capture?(account.n==='X'?'Visible post screenshot · excerpt':'Public profile view'):'Public activity'
  type(c,caption+(comment?.commentAuthor?' · '+comment.commentAuthor:''),56,y+88,19,accent,600,405)
  if(post?.at||comment?.at){
  const date=new Date(post?.at||comment?.at)
@@ -89,6 +90,8 @@ export function drawSocialFrame(c,card,stage,local,logo){
    type(c,name,56+i*step,y+339,16,'#c2bacb',500,step-12)
   })
  }else if(!comment)type(c,'Engagement data unavailable',56,y+329,22,'#b8aebf',500)
- type(c,'Displayed public content · partial coverage',56,y+367,15,'#8f899c',500,606)
+ const captureDate=(comment||post)?.observed
+ const footer=archived?(Number.isFinite(captureDate)?'Archive snapshot · '+new Date(captureDate).toISOString().slice(0,10):'Historical archive · capture date unavailable'):'Displayed public content · partial coverage'
+ type(c,footer,56,y+367,15,'#aaa3b3',500,606)
  c.restore()
 }

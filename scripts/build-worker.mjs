@@ -40,7 +40,7 @@ const filmBrowser=[
  xpublic,socialpublic,
  slice(filmServer,'function excerpt(', 'async function redditPublicJson'),
  slice(filmServer,'async function enrichPublicPost(', 'async function socialFilmData'),
- 'export async function recoverFilm(account){const item={...account,id:account.id.toLowerCase()};const page=await readPublicSocial(item);const posts=filmItems(page.filmPosts||[],item.n);if(posts[0])try{const info=await enrichPublicPost(item,posts[0]);if(info)posts[0]={...posts[0],...info}}catch{};return {posts,comments:[],summary:{audience:page.audience??null},valuation:filmValuation(item,page)}}'
+ 'export async function recoverFilm(account){const item={...account,id:account.id.toLowerCase()};if(item.n===\'Reddit\'){const result=await redditArchive(item);return {posts:result.filmPosts,comments:result.comments,summary:{},source:result.source}}const page=await readPublicSocial(item);const posts=filmItems(page.filmPosts||[],item.n);if(posts[0])try{const info=await enrichPublicPost(item,posts[0]);if(info)posts[0]={...posts[0],...info}}catch{};return {posts,comments:[],summary:{audience:page.audience??null},valuation:filmValuation(item,page)}}'
 ].join('\n')
 await fs.writeFile(dest+'/client/social-recover.js',filmBrowser)
 

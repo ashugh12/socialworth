@@ -210,7 +210,7 @@ function imageFrom(node,platform){
 function filmItems(rows,platform){
  return rows.filter(r=>r&&r.text||r?.image||r?.url).slice(0,4).map(r=>({
   text:excerpt(r.text),image:filmImage(r.image,platform),url:typeof r.url==='string'?r.url.slice(0,350):null,
-  at:Number.isFinite(r.at)?r.at:null,likes:numericMetric(r.likes),replies:numericMetric(r.replies),reposts:numericMetric(r.reposts),views:numericMetric(r.views),score:numericMetric(r.score),
+  at:Number.isFinite(r.at)?r.at:null,likes:numericMetric(r.likes),replies:numericMetric(r.replies),reposts:numericMetric(r.reposts),views:numericMetric(r.views),score:Number.isFinite(r.score)?r.score:null,archived:r.archived===true,observed:Number.isFinite(r.observed)?r.observed:null,
   comment:excerpt(r.comment,110),commentAuthor:excerpt(r.commentAuthor,35)
  }))
 }
@@ -258,6 +258,87 @@ function parseInstagramPublic(html,item){
  const measured=rows.filter(row=>row.at!=null&&[row.likes,row.replies,row.views].some(Number.isFinite))
  return scanResult(audience,measured,rows.map(r=>({text:r.text})), 'Instagram visible posts and engagement. Private insights are unavailable.',{filmPosts:filmItems(rows,'Instagram')})
 }
+// Instagram's public profile embed is separately exposed for accounts that enable embedding.
+// Decode the explicit JSON payload without executing provider JavaScript.
+function instagramEmbedContext(html){
+ if(typeof html!=='string'||html.length>3000000)throw Error('Embed too large')
+ const pattern=/"contextJSON"\s*:\s*("(?:\\.|[^"\\])*")/g
+ for(const match of html.matchAll(pattern)){
+  try{
+   const parsed=JSON.parse(JSON.parse(match[1]))
+   if(parsed?.context?.username&&Array.isArray(parsed.context.graphql_media))return parsed.context
+  }catch{}
+ }
+ return null
+}
+function parseInstagramEmbed(html,item){
+ const context=instagramEmbedContext(html)
+ if(!context||context.username.toLowerCase()!==item.id.toLowerCase())throw Error('Public profile embed unavailable')
+ const audience=numericMetric(context.followers_count),rows=[]
+ for(const entry of context.graphql_media.slice(0,12)){
+  const p=entry?.shortcode_media,owner=p?.owner
+  if(!p||owner?.username?.toLowerCase()!==item.id.toLowerCase()||owner.is_private||owner.is_unpublished||!/^[-\w]{5,30}$/.test(p.shortcode))continue
+  const at=Number.isFinite(p.taken_at_timestamp)?p.taken_at_timestamp*1000:null
+  if(at==null||at>Date.now())continue
+  const text=excerpt(p.edge_media_to_caption?.edges?.[0]?.node?.text)
+  const likes=p.like_and_view_counts_disabled?null:numericMetric(p.edge_liked_by?.count)
+  const replies=numericMetric(p.edge_media_to_comment?.count)
+  const image=filmImage(p.display_url,'Instagram')
+  rows.push({id:p.shortcode,url:'https://www.instagram.com/p/'+p.shortcode+'/',at,text,image,likes,replies,views:null,reposts:null})
+ }
+ rows.sort((a,b)=>b.at-a.at)
+ const measurable=rows.filter(r=>r.likes!==null||r.replies!==null)
+ return {...scanResult(audience,measurable,rows.map(r=>({text:r.text})), 'Public Instagram embed. Visible likes and comment counts; impressions and private analytics are unavailable.',{filmPosts:filmItems(rows,'Instagram'),totalPosts:numericMetric(context.posts_count)}),source:'Instagram public embed'}
+}
+async function readInstagramEmbed(item){
+ const url='https://www.instagram.com/'+encodeURIComponent(item.id)+'/embed/'
+ const r=await fetch(url,{headers:{Accept:'text/html'},credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000),redirect:'follow'})
+ if(!r.ok||new URL(r.url||url).pathname.replace(/\/$/,'')!==new URL(url).pathname.replace(/\/$/,''))throw Error('Public Instagram embed unavailable')
+ return parseInstagramEmbed(await r.text(),item)
+}
+// Public archive endpoints return historical observations. They are excluded from the seven-day price calculation.
+async function redditArchive(item){
+ const endpoints=[
+  {name:'Arctic Shift',base:'https://arctic-shift.photon-reddit.com/api/',posts:'posts/search',comments:'comments/search',size:'limit'},
+  {name:'PullPush',base:'https://api.pullpush.io/reddit/search/',posts:'submission/',comments:'comment/',size:'size'}
+ ]
+ async function getArchive(endpoint,path){
+  const q=new URLSearchParams({author:item.id,[endpoint.size]:'8',sort:'desc'})
+  const res=await fetch(endpoint.base+path+'?'+q,{headers:{Accept:'application/json'},credentials:'omit',signal:AbortSignal.timeout(9000)})
+  if(!res.ok)throw Error('Archive temporarily unavailable')
+  const json=await res.json()
+  return Array.isArray(json.data)?json.data:[]
+ }
+ const eligible=row=>row&&row.author?.toLowerCase()===item.id.toLowerCase()&&!row.over_18&&!row.removed_by_category&&!row.banned_by&&row.author!=='[deleted]'
+ const number=v=>typeof v==='number'||/^\d+$/.test(String(v))?Number(v):null
+ const archiveTime=row=>{const value=number(row.retrieved_on??row.retrieved_utc??row.retrieved_at);return Number.isFinite(value)&&value>0?value*1000:null}
+ for(const endpoint of endpoints){
+  const result=await Promise.allSettled([getArchive(endpoint,endpoint.posts),getArchive(endpoint,endpoint.comments)])
+  const posts=result[0].status==='fulfilled'?result[0].value:[],comments=result[1].status==='fulfilled'?result[1].value:[]
+  const rows=[]
+  for(const p of posts.filter(eligible)){
+   if(!p.title||p.selftext==='[removed]'||p.selftext==='[deleted]'||!/^\/r\/[\w]+\/comments\/[\w]+\//.test(p.permalink||''))continue
+   const at=number(p.created_utc)*1000
+   if(!Number.isFinite(at)||at<=0||at>Date.now())continue
+   const image=filmImage(p.url,'Reddit')||imageFrom(p.preview?.images?.[0]?.source?.url?.replace(/&amp;/g,'&'),'Reddit')
+   rows.push({at,url:'https://www.reddit.com'+p.permalink,text:excerpt(p.title+(p.selftext?' · '+p.selftext:'')),image,score:Number.isFinite(p.score)?p.score:null,replies:numericMetric(p.num_comments),archived:true,observed:archiveTime(p)})
+  }
+  rows.sort((a,b)=>b.at-a.at)
+  // Prioritize an actual thumbnail for the second cut when one exists.
+  const imageIndex=rows.findIndex((p,i)=>i>1&&p.image)
+  if(imageIndex>=0&&!rows[0]?.image&&!rows[1]?.image)rows.splice(1,0,rows.splice(imageIndex,1)[0])
+  const replies=comments.filter(eligible).flatMap(c=>{
+   if(!c.body||['[removed]','[deleted]'].includes(c.body)||!/^\/r\/[\w]+\/comments\/[\w]+\//.test(c.permalink||''))return []
+   const at=number(c.created_utc)*1000
+   if(!Number.isFinite(at)||at<=0||at>Date.now())return []
+   return [{at,url:'https://www.reddit.com'+c.permalink,text:excerpt(c.body,120),commentAuthor:item.id,score:Number.isFinite(c.score)?c.score:null,archived:true,observed:archiveTime(c)}]
+  }).slice(0,3)
+  if(rows.length||replies.length)return {filmPosts:filmItems(rows,'Reddit'),comments:replies,source:endpoint.name+' archive'}
+ }
+ return {filmPosts:[],comments:[],source:null}
+}
+
+
 async function redditPublicJson(item){
  const u='https://www.reddit.com/user/'+encodeURIComponent(item.id)
  async function read(path){
@@ -317,16 +398,17 @@ function filmValuation(item,page){
 async function socialFilmData(request){
  const item=publicProfile(new URL(request.url).searchParams.get('url'))
  if(!filmPlatforms.has(item.n))return json({},400)
- const result=await Promise.allSettled([readPublicSocial(item),...(item.n==='Reddit'?[redditPublicJson(item)]:[])])
+ const result=await Promise.allSettled([readPublicSocial(item),...(item.n==='Reddit'?[redditPublicJson(item),redditArchive(item)]:[])])
  const page=result[0].status==='fulfilled'?result[0].value:null
- const extra=result[1]?.status==='fulfilled'?result[1].value:null
+ let extra=result[1]?.status==='fulfilled'?result[1].value:null
+ if(item.n==='Reddit'&&!extra?.filmPosts?.length&&!extra?.comments?.length&&!page?.filmPosts?.length)extra=result[2]?.status==='fulfilled'?result[2].value:null
  const posts=extra?.filmPosts?.length?extra.filmPosts:filmItems(page?.filmPosts||[],item.n)
  if(posts[0]&&['LinkedIn','X','Instagram'].includes(item.n)){
   try{const detail=await enrichPublicPost(item,posts[0]);if(detail)posts[0]={...posts[0],...detail}}catch{}
  }
  const sample=xSample({n:item.n,xRows:page?.xRows||[]})
  const summary={audience:page?.audience??null,posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null,score:sample?.score??null}
- return json({handle:item.id,platform:item.n,posts,comments:extra?.comments||[],summary,valuation:filmValuation(item,page),source:extra?.filmPosts?.length?'Reddit public listing':page?.source||null})
+ return json({handle:item.id,platform:item.n,posts,comments:extra?.comments||[],summary,valuation:filmValuation(item,page),source:extra?.source||(extra?.filmPosts?.length?'Reddit public listing':page?.source||null)})
 }
 async function socialFilmImage(request){
  const q=new URL(request.url).searchParams,url=filmImage(q.get('url'),q.get('platform'))
