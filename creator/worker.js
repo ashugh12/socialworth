@@ -308,6 +308,12 @@ async function enrichPublicPost(item,post){
  const comment=filmComment(match)
  return {text:post.text||excerpt(match.text||match.headline),image:post.image||imageFrom(match.image||match.associatedMedia,item.n),...comment}
 }
+function filmValuation(item,page){
+ if(!page||page.blocked||(!page.xRows?.length&&!(page.audience>0)))return null
+ const info={...item,a:page.audience,checked:new Date().toISOString(),e:0,xRows:page.xRows,scan:page.scan,reachOnly:true}
+ const estimate=quote(info).raw
+ return Number.isFinite(estimate)&&estimate>=0?{worth:Math.round(estimate*100)/100,scope:page.xRows?.length?'Visible activity':'Audience only'}:null
+}
 async function socialFilmData(request){
  const item=publicProfile(new URL(request.url).searchParams.get('url'))
  if(!filmPlatforms.has(item.n))return json({},400)
@@ -320,7 +326,7 @@ async function socialFilmData(request){
  }
  const sample=xSample({n:item.n,xRows:page?.xRows||[]})
  const summary={audience:page?.audience??null,posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null,score:sample?.score??null}
- return json({handle:item.id,platform:item.n,posts,comments:extra?.comments||[],summary,source:extra?.filmPosts?.length?'Reddit public listing':page?.source||null})
+ return json({handle:item.id,platform:item.n,posts,comments:extra?.comments||[],summary,valuation:filmValuation(item,page),source:extra?.filmPosts?.length?'Reddit public listing':page?.source||null})
 }
 async function socialFilmImage(request){
  const q=new URL(request.url).searchParams,url=filmImage(q.get('url'),q.get('platform'))

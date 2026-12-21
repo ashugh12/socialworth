@@ -105,20 +105,24 @@ function beginSocial(account){
    if(!data.posts.length||account.n==='Reddit'||account.n==='LinkedIn'||account.n==='Instagram'){
     try{
      const r=await fetch('/api/social-film?url='+encodeURIComponent(account.u),{signal:AbortSignal.timeout(27000)})
-     if(r.ok){const next=await r.json();data={posts:next.posts?.length?next.posts:data.posts,comments:next.comments||[],summary:next.summary||data.summary}}
+     if(r.ok){const next=await r.json();data={posts:next.posts?.length?next.posts:data.posts,comments:next.comments||[],summary:next.summary||data.summary,valuation:next.valuation}}
     }catch{}
    }
    if(!data.posts.length&&account.n!=='Reddit'){
     try{
      const {recoverFilm}=await import('./social-recover.js')
      const next=await recoverFilm(account)
-     if(next.posts?.length)data={...data,posts:next.posts,comments:next.comments||[]}
+     if(next.posts?.length)data={...data,posts:next.posts,comments:next.comments||[],valuation:next.valuation||data.valuation}
     }catch{}
    }
    await Promise.all(data.posts.slice(0,2).filter(p=>p.image).map(async p=>{p.bitmap=await publicPostImage(p,account)}))
    const post=data.posts[0]
    let capture=verifiedCaptures.get(account.u)||null
    if(!post?.bitmap&&!post?.text&&!data.comments.length)capture=await screenshotProof(account)
+   if(accounts.includes(account)&&account.worth==null&&Number.isFinite(data.valuation?.worth)){
+    account.worth=data.valuation.worth;account.scope=data.valuation.scope
+    if(!busy&&!session)refresh()
+   }
    return {account,data,capture}
   })().catch(()=>({account,data:{posts:[],comments:[],summary:account.summary||{}},capture:null}))
   socialTasks.set(account.u,task)
@@ -493,6 +497,7 @@ $('#record').onclick=async()=>{
   progress.textContent='Preparing public posts…'
   socialStages=await Promise.all(socialAccounts().map(beginSocial))
   if(session!==s)return
+  refresh()
  }
  const socialCard=document.createElement('canvas')
  socialCard.width=720;socialCard.height=1280

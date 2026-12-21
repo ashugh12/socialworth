@@ -35,11 +35,12 @@ if(cards){
 if(cards){
 const filmServer=await fs.readFile(path.join(root,'creator','worker.js'),'utf8')
 const filmBrowser=[
- 'function inspectContent(){return {}};function dayKey(d){return d.toISOString().slice(0,10)};',
+ 'function dayKey(d){return d.toISOString().slice(0,10)};',
+ topics,slice(market,'const reportLink','function portfolio'),slice(xread,'function xSample(x)'),
  xpublic,socialpublic,
  slice(filmServer,'function excerpt(', 'async function redditPublicJson'),
  slice(filmServer,'async function enrichPublicPost(', 'async function socialFilmData'),
- 'export async function recoverFilm(account){const item={...account,id:account.id.toLowerCase()};const page=await readPublicSocial(item);const posts=filmItems(page.filmPosts||[],item.n);if(posts[0])try{const info=await enrichPublicPost(item,posts[0]);if(info)posts[0]={...posts[0],...info}}catch{};return {posts,comments:[],summary:{audience:page.audience??null}}}'
+ 'export async function recoverFilm(account){const item={...account,id:account.id.toLowerCase()};const page=await readPublicSocial(item);const posts=filmItems(page.filmPosts||[],item.n);if(posts[0])try{const info=await enrichPublicPost(item,posts[0]);if(info)posts[0]={...posts[0],...info}}catch{};return {posts,comments:[],summary:{audience:page.audience??null},valuation:filmValuation(item,page)}}'
 ].join('\n')
 await fs.writeFile(dest+'/client/social-recover.js',filmBrowser)
 
