@@ -1,3 +1,4 @@
+import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
 import {originalAvatar} from './generator.js'
@@ -34,6 +35,22 @@ const iconName=n=>n==='DEV Community'?'devdotto':n.toLowerCase()
 const money=v=>v==null?'—':v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(v)?0:2})
 const list=()=>accounts.length?accounts:sample
 const ideas=['Ronin · Fire','Nova · Rain','Ronin · Snow','Nova · Neon']
+const techCache=new Map()
+function techAccount(){
+ return /\b(code|coder|coding|developer|github|tech|technology|terminal|engineer|engineering|software|programmer|robot|cyberpunk|hacker|open.source)\b/i.test(promptBox.value)?accounts.find(a=>a.n==='GitHub'):null
+}
+function fetchTech(account){
+ if(!account)return Promise.resolve(null)
+ if(!techCache.has(account.u)){
+  const task=fetch('/api/github-film?url='+encodeURIComponent(account.u),{signal:AbortSignal.timeout(40000)})
+   .then(async response=>{if(!response.ok)throw Error();return response.json()})
+   .catch(()=>({handle:account.id,calendar:null,projects:[],snippet:null}))
+  techCache.set(account.u,task)
+ }
+ return techCache.get(account.u)
+}
+function cardSeconds(){return accounts.length>6?12:accounts.length>3?9:7}
+function filmSeconds(){return cardSeconds()+(techAccount()?7:0)}
 function direct(){
  const p=promptBox.value.trim().toLowerCase()
  seed=hash(p+list().map(x=>x.id+x.n).join('/')+variation+sessionSeed)
@@ -49,7 +66,7 @@ function direct(){
  speed=direction.speed
  $('#direction').textContent=generated?'Original character':''
  for(const b of $('#styles').children)b.setAttribute('aria-pressed',b.textContent===promptBox.value)
- captureProfiles();updateFlip();updateShare();restart()
+ fetchTech(techAccount());captureProfiles();updateFlip();updateShare();restart()
 }
 function suggest(){
  $('#styles').replaceChildren(...ideas.map(text=>{
@@ -195,7 +212,7 @@ function scene(c,i,t){
  }
 }
 function updateFlip(){
- $('#duration').textContent=(accounts.length>6?12:accounts.length>3?9:7)+' sec · 360°'
+ $('#duration').textContent=filmSeconds()+' sec · '+(techAccount()?'Tech film':'360°')
  $('#flip').textContent=spinning?'Flip card':back?'Show worth':'Show profiles'
  $('#flip').setAttribute('aria-pressed',String(back))
  $('#saveImage').textContent=back?'Save back':'Save card'
@@ -249,7 +266,11 @@ async function screenshot(m){
  if(page.blocked||(!page.xRows?.length&&!(page.audience>0)))return
  const x={...m,a:page.audience,xRows:page.xRows,reachOnly:true,e:0}
  const value=quote(x).raw
- if(Number.isFinite(value)){m.worth=value;m.scope=x.xRows.length?'Visible X posts':'Audience only'}
+ if(Number.isFinite(value)){
+ m.worth=value;m.scope=x.xRows.length?'Visible X posts':'Audience only'
+ const sample=xSample(x)
+ m.summary={posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null}
+ }
 }
 function refresh(){
  const values=accounts.map(a=>a.worth).filter(Number.isFinite).sort((a,b)=>b-a)
@@ -365,7 +386,7 @@ function stop(s){
 $('#close').onclick=()=>dialog.close()
 dialog.onclose=()=>{const prev=session;session=null;stop(prev);player.replaceChildren();if(videoURL)URL.revokeObjectURL(videoURL);$('#save').onclick=$('#share').onclick=null;restart()}
 $('#record').onclick=async()=>{
- const seconds=accounts.length>6?12:accounts.length>3?9:7;const s=session={};$('#ready').hidden=true;progress.textContent='Exporting…';hint.textContent='Keep this tab open for '+seconds+' seconds.'
+ const tech=techAccount(),intro=tech?7:0,seconds=filmSeconds();const s=session={};$('#ready').hidden=true;progress.textContent='Exporting…';hint.textContent='Keep this tab open for '+seconds+' seconds.'
  const out=document.createElement('canvas');out.width=720;out.height=1280;player.replaceChildren(out)
  dialog.showModal()
  try{
@@ -376,6 +397,10 @@ $('#record').onclick=async()=>{
  s.dest=s.audio.createMediaStreamDestination();s.stream.addTrack(s.dest.stream.getAudioTracks()[0])}catch{s.dest=null}
  }
  await ensureArt();if(session!==s)return
+ let techData=null
+ if(tech){progress.textContent='Reading public projects…';techData=await fetchTech(tech);if(session!==s)return}
+ const xAccount=accounts.find(a=>a.n==='X')
+
  const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
  if(!type)throw Error()
  const rec=s.rec=new MediaRecorder(s.stream,{mimeType:type,videoBitsPerSecond:6000000}),parts=[]
@@ -384,13 +409,21 @@ $('#record').onclick=async()=>{
  rec.onerror=fail;rec.onstop=()=>parts.length?ok():fail()
  })
  const g=out.getContext('2d')
- scene(g,style,0,shift,model)
+ function render(t){
+ const elapsed=t*seconds
+ if(techData&&elapsed<intro)developerShot(g,techData,xAccount,elapsed,logos.github)
+ else{
+  const ct=Math.max(0,Math.min(1,(elapsed-intro)/(seconds-intro)))
+  scene(g,style,ct,shift,model)
+ }
+ }
+ render(0)
  rec.start();const start=performance.now()
  if(s.dest)beat(s.audio,s.dest,seconds)
  function tick(){
  if(session!==s||rec.state!=='recording')return
  const t=Math.min(1,(performance.now()-start)/(seconds*1000))
- scene(g,style,t,shift,model);progress.textContent='Exporting · '+Math.floor(t*100)+'%'
+ render(t);progress.textContent='Exporting · '+Math.floor(t*100)+'%'
  if(t<1)s.raf=requestAnimationFrame(tick)
  else rec.stop()
  }

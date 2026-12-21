@@ -38,7 +38,7 @@ async function measure(profile){
   scope=page.xRows?.length?'Visible activity':'Audience only'
  }
  const sample=xSample(info)
- const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,repositoryStars:info.track?.stars??null}
+ const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,repositoryStars:info.track?.stars??null}
  return {worth:rankMetric(info),scope,summary}
 }
 function json(value,status=200){
@@ -120,8 +120,73 @@ async function production(request,env){
  return json({id})
 }
 
+async function techFetch(url,type='json'){
+ const response=await fetch(url,{headers:{'User-Agent':'Socialworth public activity','Accept':type==='json'?'application/vnd.github+json':'text/html'},signal:AbortSignal.timeout(11000)})
+ if(!response.ok)throw Error('GitHub unavailable')
+ return type==='json'?response.json():response.text()
+}
+async function techCalendar(id){
+ const html=await techFetch('https://github.com/users/'+encodeURIComponent(id)+'/contributions','html')
+ const doc=publicDocument(html)
+ const counts=new Map()
+ for(const tip of doc.querySelectorAll('tool-tip[for]')){
+  const text=tip.textContent.trim(),match=text.match(/^(\d[\d,]*) contributions? on/)
+  if(match)counts.set(tip.getAttribute('for'),Number(match[1].replaceAll(',','')))
+  else if(/^No contributions on/.test(text))counts.set(tip.getAttribute('for'),0)
+ }
+ const days=[...doc.querySelectorAll('td.ContributionCalendar-day[data-date][data-level]')].flatMap(cell=>{
+  const date=cell.getAttribute('data-date'),level=Number(cell.getAttribute('data-level')),count=counts.get(cell.getAttribute('id'))
+  return /^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isInteger(level)&&level>=0&&level<=4?[{date,level,count:count??null}]:[]
+ }).sort((a,b)=>a.date.localeCompare(b.date)).slice(-371)
+ if(!days.length)throw Error('Calendar unavailable')
+ const sum=days.every(d=>Number.isInteger(d.count))?days.reduce((total,d)=>total+d.count,0):null
+ return {days,total:sum,start:days[0].date,end:days.at(-1).date}
+}
+const codeFile=/\.(m?js|tsx?|jsx|py|go|rs|java|kt|swift|c|cpp|cs|rb|vue|sh)$/i
+async function publicSnippet(base,repo){
+ const repoBase=base+'/repos/'+repo.owner.login+'/'+repo.name
+ let files=await techFetch(repoBase+'/contents')
+ const choose=items=>items.filter(f=>f.type==='file'&&codeFile.test(f.name)&&!/(secret|credential|token|password|config|\.env|lock|vendor|test)/i.test(f.path)&&f.size<100000)
+ let candidates=choose(files)
+ if(!candidates.length){
+  const folder=files.find(f=>f.type==='dir'&&['src','server','scripts','app','lib','web'].includes(f.name))
+  if(folder)candidates=choose(await techFetch(repoBase+'/contents/'+encodeURIComponent(folder.name)))
+ }
+ for(const f of candidates.slice(0,2)){
+  const info=await techFetch(repoBase+'/contents/'+f.path.split('/').map(encodeURIComponent).join('/'))
+  if(info.encoding!=='base64'||typeof info.content!=='string')continue
+  const raw=Uint8Array.from(atob(info.content.replace(/\s/g,'')),ch=>ch.charCodeAt(0))
+  const source=new TextDecoder().decode(raw)
+  const lines=source.split(/\r?\n/).map(s=>s.trim()).filter(s=>s.length>=5&&s.length<=120&&/^(?:export\s+|async\s+|public\s+)*(?:import\b|from\b|function\b|def\b|class\b|interface\b|struct\b|func\b|fn\b|type\b|package\b|using\b)/.test(s)&&!/(token|secret|password|credential|key\s*=|https?:|\b[A-Z0-9]{24,}\b)/i.test(s)).slice(0,7)
+  if(lines.length)return {repo:repo.name,path:f.path,lines,url:f.html_url}
+ }
+ return null
+}
+async function githubFilmData(request){
+ const input=new URL(request.url).searchParams.get('url')
+ const p=publicProfile(input)
+ if(p.n!=='GitHub')return json({error:'GitHub profile required'},400)
+ const base='https://api.github.com',id=encodeURIComponent(p.id)
+ const [calendar,projectResult]=await Promise.allSettled([
+  techCalendar(p.id),
+  techFetch(base+'/users/'+id+'/repos?sort=pushed&per_page=12')
+ ])
+ const repos=projectResult.status==='fulfilled'&&Array.isArray(projectResult.value)?projectResult.value.filter(r=>!r.fork&&!r.private&&!r.archived&&r.owner?.login?.toLowerCase()===p.id):[]
+ const projects=repos.slice(0,5).map(r=>({name:r.name,language:r.language,pushed:r.pushed_at,stars:r.stargazers_count,url:r.html_url}))
+ let snippet=null
+ for(const repo of repos.filter(r=>r.language).slice(0,2)){
+  try{snippet=await publicSnippet(base,repo);if(snippet)break}catch{}
+ }
+ return new Response(JSON.stringify({handle:p.id,calendar:calendar.status==='fulfilled'?calendar.value:null,projects,snippet}),{headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'public,max-age=300'}})
+}
+
+
 export default {
  async fetch(request,env){
+  if(new URL(request.url).pathname==="/api/github-film"){
+   if(request.method!=="GET")return json({},405)
+   try{return await githubFilmData(request)}catch{return json({error:"Could not read public GitHub activity."},422)}
+  }
   try{const out=await production(request,env);if(out)return out}catch{return json({error:"Unable to complete this request."},400)}
   if(new URL(request.url).pathname!='/api/card')return env.ASSETS.fetch(request)
   if(request.method!=='POST'||!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'Use the profile form.'},405)
