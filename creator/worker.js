@@ -185,7 +185,8 @@ async function githubFilmData(request){
 // Short, attributable excerpts from public profile pages. No invented engagement.
 const filmPlatforms=new Set(['X','LinkedIn','Instagram','Reddit'])
 function excerpt(v,n=170){
- return typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):''
+ if(typeof v!=='string')return ''
+ return v.replace(/!?\[([^\]]+)\]\(https?:\/\/[^)]+\)/g,'$1').replace(/https?:\/\/[^\s]+/g,'').replace(/<[^>]{0,200}>/g,'').replace(/\s+/g,' ').trim().slice(0,n)
 }
 function filmImage(value,platform){
  try{

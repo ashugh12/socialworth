@@ -8,7 +8,7 @@ function type(c,value,x,y,size,color,weight=500,max=620,font='Inter'){
 }
 function wrap(c,text,x,y,width,size,lines,color){
  c.font='500 '+size+'px Inter,sans-serif'
- const words=String(text||'').split(/\s+/),rows=[];let line=''
+ const words=String(text||'').replace(/https?:\/\/[^\s]+/g,'').split(/\s+/),rows=[];let line=''
  for(const word of words){
   if(c.measureText((line?line+' ':'')+word).width>width&&line){rows.push(line);line=word}
   else line+=(line?' ':'')+word
