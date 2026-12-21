@@ -299,12 +299,12 @@ async function readInstagramEmbed(item){
 // Public archive endpoints return historical observations. They are excluded from the seven-day price calculation.
 async function redditArchive(item){
  const endpoints=[
-  {name:'Arctic Shift',base:'https://arctic-shift.photon-reddit.com/api/',posts:'posts/search',comments:'comments/search',size:'limit'},
-  {name:'PullPush',base:'https://api.pullpush.io/reddit/search/',posts:'submission/',comments:'comment/',size:'size'}
+  {name:'PullPush',base:'https://api.pullpush.io/reddit/search/',posts:'submission/',comments:'comment/',size:'size'},
+  {name:'Arctic Shift',base:'https://arctic-shift.photon-reddit.com/api/',posts:'posts/search',comments:'comments/search',size:'limit'}
  ]
  async function getArchive(endpoint,path){
-  const q=new URLSearchParams({author:item.id,[endpoint.size]:'8',sort:'desc'})
-  const res=await fetch(endpoint.base+path+'?'+q,{headers:{Accept:'application/json'},credentials:'omit',signal:AbortSignal.timeout(9000)})
+  const q=new URLSearchParams({author:item.id,[endpoint.size]:'5',sort:'desc'})
+  const res=await fetch(endpoint.base+path+'?'+q,{headers:{Accept:'application/json'},credentials:'omit',signal:AbortSignal.timeout(path===endpoint.posts?22000:8000)})
   if(!res.ok)throw Error('Archive temporarily unavailable')
   const json=await res.json()
   return Array.isArray(json.data)?json.data:[]

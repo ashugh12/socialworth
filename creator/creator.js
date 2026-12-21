@@ -101,6 +101,7 @@ function beginSocial(account){
  if(!socialTasks.has(account.u)){
   const task=(async()=>{
    let data={posts:account.film?.posts||[],comments:[],summary:account.summary||{}}
+   const archiveFallback=account.n==='Reddit'?import('./social-recover.js').then(({recoverFilm})=>recoverFilm(account)).catch(()=>null):null
    // Use the public listing if the valuation did not already collect usable evidence.
    if(!data.posts.length||account.n==='Reddit'||account.n==='LinkedIn'||account.n==='Instagram'){
     try{
@@ -110,9 +111,8 @@ function beginSocial(account){
    }
    if(!data.posts.length&&!data.comments.length){
     try{
-     const {recoverFilm}=await import('./social-recover.js')
-     const next=await recoverFilm(account)
-     if(next.posts?.length||next.comments?.length)data={...data,posts:next.posts||[],comments:next.comments||[],valuation:next.valuation||data.valuation,source:next.source||data.source}
+     const next=archiveFallback?await archiveFallback:await import('./social-recover.js').then(({recoverFilm})=>recoverFilm(account))
+     if(next?.posts?.length||next?.comments?.length)data={...data,posts:next.posts||[],comments:next.comments||[],valuation:next.valuation||data.valuation,source:next.source||data.source}
     }catch{}
    }
    await Promise.all(data.posts.slice(0,2).filter(p=>p.image).map(async p=>{p.bitmap=await publicPostImage(p,account)}))
