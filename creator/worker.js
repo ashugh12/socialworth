@@ -177,7 +177,7 @@ async function githubFilmData(request){
  for(const repo of repos.filter(r=>r.language).slice(0,2)){
   try{snippet=await publicSnippet(base,repo);if(snippet)break}catch{}
  }
- return new Response(JSON.stringify({handle:p.id,calendar:calendar.status==='fulfilled'?calendar.value:null,projects,snippet}),{headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'public,max-age=300'}})
+ return new Response(JSON.stringify({handle:p.id,calendar:calendar.status==='fulfilled'?calendar.value:null,projects,snippet}),{headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':calendar.status==='fulfilled'&&projects.length&&snippet?'public,max-age=300':'no-store'}})
 }
 
 

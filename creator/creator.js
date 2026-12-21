@@ -45,6 +45,14 @@ function fetchTech(account){
   const task=fetch('/api/github-film?url='+encodeURIComponent(account.u),{signal:AbortSignal.timeout(40000)})
    .then(async response=>{if(!response.ok)throw Error();return response.json()})
    .catch(()=>({handle:account.id,calendar:null,projects:[],snippet:null}))
+   .then(async data=>{
+    if(data.projects?.length&&data.snippet)return data
+    try{
+     const {getProjects}=await import('./tech-public.js')
+     const result=await getProjects(account.id)
+     return {...data,projects:data.projects?.length?data.projects:result.projects,snippet:data.snippet||result.snippet}
+    }catch{return data}
+   })
   techCache.set(account.u,task)
  }
  return techCache.get(account.u)
