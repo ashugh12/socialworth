@@ -1,6 +1,7 @@
 const structuredSocialPlatforms = new Set(['X','LinkedIn','Reddit','YouTube','Threads','TikTok','Instagram'])
 function publicSocialUrl(item) {
-  if (item.n==='LinkedIn') return /\/company\//.test(item.u)?item.u+'/posts/':item.u
+  if (item.n==='LinkedIn') {const url=item.u.replace('https://linkedin.com/','https://www.linkedin.com/');return /\/company\//.test(url)?url+'/posts/':url}
+  if (item.n==='Instagram') return item.u.replace('https://instagram.com/','https://www.instagram.com/')+'/'
   if (item.n==='YouTube') return item.u+'/videos'
   if (item.n==='Threads') return item.u.replace('threads.net','threads.com')
   return item.n==='Reddit' ? item.u.replace('https://reddit.com/','https://www.reddit.com/')+'/' : item.u

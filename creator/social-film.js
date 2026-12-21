@@ -41,7 +41,11 @@ export function drawSocialFrame(c,card,stage,local,logo){
  const p=tween(local/.19),fade=tween((1-local)/.13),progress=Math.min(p,fade)
  const scale=.92-.30*progress,cardW=W*scale,cardH=H*scale
  const centerY=640-215*progress
- c.save();c.shadowBlur=60;c.shadowColor=accent+'44';c.drawImage(card,(W-cardW)/2,centerY-cardH/2,cardW,cardH);c.restore()
+ c.save()
+ const left=(W-cardW)/2,top=centerY-cardH/2
+ c.shadowBlur=60;c.shadowColor=accent+'44'
+ c.beginPath();c.roundRect(left,top,cardW,cardH,28);c.clip()
+ c.drawImage(card,left,top,cardW,cardH);c.restore()
  if(progress<.01)return
  c.save();c.globalAlpha=progress;c.translate(0,28*(1-progress))
  const y=855
@@ -56,7 +60,7 @@ export function drawSocialFrame(c,card,stage,local,logo){
  const post=comment?null:posts[local>.56&&posts.length>1?1:0]||null
  const visual=comment?null:post?.bitmap||stage.capture
  const content=comment?.text||post?.text||''
- const caption=comment?'Public comment':post?'Public post':stage.capture?(account.n==='X'?'Visible post screenshot':'Public profile view'):'Public activity'
+ const caption=comment?'Public comment':post?'Public post':stage.capture?(account.n==='X'?'Visible post screenshot · excerpt':'Public profile view'):'Public activity'
  type(c,caption+(comment?.commentAuthor?' · '+comment.commentAuthor:''),56,y+88,19,accent,600,405)
  if(post?.at||comment?.at){
  const date=new Date(post?.at||comment?.at)
@@ -66,7 +70,7 @@ export function drawSocialFrame(c,card,stage,local,logo){
  if(visual){
   const width=content?222:610,height=content?139:145
   box(c,56,y+109,width,height,13,'#272735')
-  cover(c,visual,56,y+109,width,height,!content)
+  cover(c,visual,56,y+109,width,height,!content&&visual===post?.bitmap)
   if(content)wrap(c,content,294,y+125,365,23,4,'#f4f0f8')
  }else if(content)wrap(c,content,56,y+127,606,25,4,'#f4f0f8')
  else{

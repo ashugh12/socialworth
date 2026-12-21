@@ -31,3 +31,16 @@ if(cards){
  for(const name of ['art','licenses'])await fs.cp('creator/'+name,dest+'/client/'+name,{recursive:true})
  await build({entryPoints:['creator/generator-source.js'],bundle:true,format:'esm',platform:'browser',minify:true,outfile:dest+'/client/generator.js'})
 }
+
+if(cards){
+const filmServer=await fs.readFile(path.join(root,'creator','worker.js'),'utf8')
+const filmBrowser=[
+ 'function inspectContent(){return {}};function dayKey(d){return d.toISOString().slice(0,10)};',
+ xpublic,socialpublic,
+ slice(filmServer,'function excerpt(', 'async function redditPublicJson'),
+ slice(filmServer,'async function enrichPublicPost(', 'async function socialFilmData'),
+ 'export async function recoverFilm(account){const item={...account,id:account.id.toLowerCase()};const page=await readPublicSocial(item);const posts=filmItems(page.filmPosts||[],item.n);if(posts[0])try{const info=await enrichPublicPost(item,posts[0]);if(info)posts[0]={...posts[0],...info}}catch{};return {posts,comments:[],summary:{audience:page.audience??null}}}'
+].join('\n')
+await fs.writeFile(dest+'/client/social-recover.js',filmBrowser)
+
+}

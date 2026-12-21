@@ -108,6 +108,13 @@ function beginSocial(account){
      if(r.ok){const next=await r.json();data={posts:next.posts?.length?next.posts:data.posts,comments:next.comments||[],summary:next.summary||data.summary}}
     }catch{}
    }
+   if(!data.posts.length&&account.n!=='Reddit'){
+    try{
+     const {recoverFilm}=await import('./social-recover.js')
+     const next=await recoverFilm(account)
+     if(next.posts?.length)data={...data,posts:next.posts,comments:next.comments||[]}
+    }catch{}
+   }
    await Promise.all(data.posts.slice(0,2).filter(p=>p.image).map(async p=>{p.bitmap=await publicPostImage(p,account)}))
    const post=data.posts[0]
    let capture=verifiedCaptures.get(account.u)||null
