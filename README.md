@@ -28,9 +28,15 @@ Visible counts are snapshots, not complete account analytics or verified income.
 
 Run `pnpm install --frozen-lockfile` and `node scripts/build-worker.mjs --creator` using Node 24. Deploy only `dist-creator/client` and its matching `dist-creator/server/index.js` Worker with the ASSETS binding on a separate origin. This build omits the dashboard, leaderboard database and account management. To show your own leaderboard link, update the hidden leader anchor in creator/index.html before building.
 
-Paste up to 12 public links together or one at a time. The Worker reads public metrics through APIs or Jina Reader. X may fall back to a Thum.io snapshot and in-browser OCR. Unpriced profiles are included on the back. The estimate uses the highest value plus a quarter of other estimates, capped at half the highest value in additional credit. This preview does not verify account ownership or publish submissions.
+Paste up to 12 public links together or one at a time. The Worker reads public metrics through APIs or Jina Reader. X may fall back to a Thum.io snapshot and in-browser OCR. Unpriced profiles are included on the back. The estimate uses the highest value plus a quarter of other estimates, capped at half the highest value in additional credit. The creator does not verify account ownership. Create link stores an unverified snapshot of the profile links, estimates, inspiration and settings. Anyone with the URL can open it. No leaderboard submission occurs.
 
 Choose Ronin or Nova and type a mood or weather cue. The card shows your total and platform logos. Tap to see the handles and save either side as a PNG. Create video records a 360° turn in 7, 9 or 12 seconds depending on profile count. Keep the tab active during export. The bundled word association index derives from word2vec-wordlist 1.0.13 under Apache 2.0. To rebuild it, run `node scripts/project-words.cjs /absolute/path/to/vec.json` from the repository root with the extracted hex-encoded word vectors.
+
+### Public links and private analytics
+
+Bind a separate D1 database as DB and apply creator/0000_cards.sql once. Run `node scripts/test-creator.mjs` after the creator build to check card sharing and analytics authorization. The 120 presets combine two character illustrations with art direction, palettes and motion. Live screenshots send the selected public profile URLs to Thum.io. Encouragement overlays are original messages.
+
+The visitor console uses /visitor-console and its protected /live endpoint. Only configure the ANALYTICS_OWNER email secret behind a trusted Sites gateway that authenticates sign-ins and removes untrusted identity headers. Leave it unset on other hosts until you have integrated a trusted identity provider. The console counts random persistent browser IDs, with a 90-second online window and UTC days. Clearing storage creates a new ID. Public counts can be affected by bots. The share endpoint limits writes and checks platform URLs but estimates are supplied by the client. Never treat these values as verified analytics or earnings.
 
 ## Build the optional leaderboard
 

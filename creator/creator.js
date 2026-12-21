@@ -1,6 +1,6 @@
 import {compose,atmosphere} from './world.js'
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
-const sessionSeed=crypto.getRandomValues(new Uint32Array(1))[0]
+let sessionSeed=crypto.getRandomValues(new Uint32Array(1))[0]
 let seed=0,variation=0,speed=1
 const promptBox=$('#inspiration')
 function hash(text){
@@ -38,7 +38,7 @@ function direct(){
  speed=direction.speed
  $('#direction').textContent=styles[style]+' · '+direction.mood+' · 360° video'
  for(const b of $('#styles').children)b.setAttribute('aria-pressed',b.textContent===promptBox.value)
- updateFlip();restart()
+ captureProfiles();updateFlip();updateShare();restart()
 }
 function suggest(){
  $('#styles').replaceChildren(...ideas.map(text=>{
@@ -63,6 +63,8 @@ function face(c,t,reverse){
   c.save()
   c.globalAlpha=reverse?.36:1
   const w=style?826:814
+  const z=zoom(t)
+  c.translate(360,260);c.scale(z,z);c.translate(-360,-260)
   c.drawImage(art,art.naturalWidth-w,0,w,941,0,0,720,941*720/w)
   c.restore()
  }
@@ -79,24 +81,24 @@ function face(c,t,reverse){
  c.restore()
  if(assets[2].naturalWidth)c.drawImage(assets[2],50,48,60,60)
  imprint(c,'Socialworth',125,80,34,255)
- if(!accounts.length)imprint(c,'SAMPLE',668,80,23,130,'white',650,'right')
+ if(!reverse)extras(c,t)
  if(reverse){
-  label(c,'Social profiles',360,207,65)
+  label(c,accounts.length?'Social profiles':'Add your profiles',360,207,65)
   const gap=Math.min(148,874/n),start=692-gap*(n-1)/2
   items.forEach((a,i)=>{
    const y=start+i*gap,s=Math.min(75,gap*.73)
    rect(c,46,y-gap*.448,628,gap*.896,Math.min(gap*.22,26),'#17141ef2')
    badge(c,a.n,91+s*.16,y,s)
    imprint(c,a.n,160,y-16,22,467,accent,580)
-   imprint(c,'@'+a.id,160,y+15,Math.min(35,gap*.39),485)
+   imprint(c,accounts.length?'@'+a.id:'Your handle',160,y+15,Math.min(35,gap*.39),485)
   })
   label(c,'Your social worth is your networth.',360,1199,43,'#fff','SerifArt',610,400)
  }else{
-  label(c,'@'+model.id,360,712,42,'#fff','Display',582,650)
-  const total=model.worth==null?'Profile card':money(model.worth)
-  label(c,total,360,843,model.worth==null?92:150,'white','Display',614)
+  label(c,accounts.length?'@'+model.id:'Socialworth',360,712,42,'#fff','Display',582,650)
+  const total=!accounts.length?'Your card':model.worth==null?'Profile card':money(model.worth)
+  label(c,total,360,843,!accounts.length||model.worth==null?92:150,'white','Display',614)
   const count=items.filter(a=>a.worth!=null).length
-  const detail=model.worth==null?'METRICS UNAVAILABLE':!accounts.length?'SAMPLE MONTHLY ESTIMATE':count<n?'MONTHLY EST.  ·  '+count+' OF '+n+' PRICED':items.every(a=>a.scope==='Audience only')?'MONTHLY EST.  ·  AUDIENCE ONLY':'ESTIMATED MONTHLY WORTH'
+  const detail=model.worth==null?'METRICS UNAVAILABLE':!accounts.length?'ADD YOUR PROFILE TO START':count<n?'MONTHLY EST.  ·  '+count+' OF '+n+' PRICED':items.every(a=>a.scope==='Audience only')?'MONTHLY EST.  ·  AUDIENCE ONLY':'ESTIMATED MONTHLY WORTH'
   imprint(c,detail,360,954,25,617,accent,620,'center')
   rect(c,79,1015,562,2,1,'#ffffff29')
   const cols=n>7?Math.ceil(n/2):n,s=n>7?65:Math.min(84,551/cols),step=s+15
@@ -104,12 +106,13 @@ function face(c,t,reverse){
    const row=Math.floor(i/cols),len=Math.min(cols,n-row*cols)
    badge(c,a.n,360+(i%cols-(len-1)*.5)*step,n>7?1087+row*83:1120,s)
   })
-  if(n<=7)imprint(c,n+' '+(n===1?'profile':'profiles'),360,1214,26,550,'#c7becd',500,'center')
+  if(n<=7&&accounts.length)imprint(c,n+' '+(n===1?'profile':'profiles'),360,1214,26,550,'#c7becd',500,'center')
  }
  c.restore()
 }
 function draw(t){
- face(ctx,t,back)
+ if(spinning){scene(ctx,style,t);return}
+ frameState=null;face(ctx,t,back)
 }
 const texture=document.createElement('canvas')
 texture.width=720;texture.height=1280
@@ -122,6 +125,7 @@ function scene(c,i,t){
  const angle=angleAt(t),s=Math.sin(angle),cos=Math.cos(angle)
  const a=Math.abs(cos),side=cos<0?-1:1
  const scale=.91-.15*s*s
+ if(c===ctx)frameState={side,scale,edge:side*s,a}
  const bg=c.createRadialGradient(360,600,20,360,600,760)
  bg.addColorStop(0,style?'#43236d':'#632c21');bg.addColorStop(1,'#050408')
  c.fillStyle=bg;c.fillRect(0,0,720,1280)
@@ -147,17 +151,18 @@ function scene(c,i,t){
 }
 function updateFlip(){
  $('#duration').textContent=(accounts.length>6?12:accounts.length>3?9:7)+' sec · 360°'
- $('#flip').textContent=back?'Show worth':'Show profiles'
+ $('#flip').textContent=spinning?'Flip card':back?'Show worth':'Show profiles'
  $('#flip').setAttribute('aria-pressed',String(back))
  $('#saveImage').textContent=back?'Save back':'Save card'
- canvas.setAttribute('aria-label',back?list().map(a=>a.n+' @'+a.id).join(', '):'@'+model.id+' · '+money(model.worth)+' · '+list().length+' profiles')
+ canvas.setAttribute('aria-label',!accounts.length?'Add your profile':back?list().map(a=>a.n+' @'+a.id).join(', '):'@'+model.id+' · '+money(model.worth)+' · '+list().length+(list().length===1?' profile':' profiles'))
 }
 function flip(){
+ if(spinning){back=frameState?.side<0;spinning=false;paused=true;frozen=4900;state()}
  back=!back;updateFlip();draw(.49)
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)canvas.animate([{transform:'rotateY(-88deg)'},{transform:'rotateY(0deg)'}],{duration:260,easing:'ease-out'})
 }
 $('#flip').onclick=flip
-canvas.onclick=flip
+canvas.onclick=cardClick
 
 promptBox.oninput=()=>{variation=0;direct()}
 promptBox.onkeydown=e=>{if(e.key==='Enter'&&!busy&&!e.isComposing)$('#record').click()}
@@ -171,7 +176,7 @@ function tilt(x,y){
  screen.style.setProperty('--lx',(50+40*x)+'%')
  screen.style.setProperty('--ly',(50+40*y)+'%')
  screen.classList.toggle('tilted',!!(x||y))
- if(paused&&!session)draw(frozen/6000)
+ if(paused&&!session)draw(frozen/(guest?10500:6000))
 }
 screen.onpointermove=e=>{
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -186,7 +191,7 @@ $('#guide').onclick=e=>{if(e.target===$('#guide'))e.target.close()}
 
 function restart(){clock=performance.now();frozen=2900;draw(.48)}
 function state(){ $('#pause').textContent=paused?'▶':'Ⅱ';$('#pause').setAttribute('aria-label',paused?'Play preview':'Pause preview')}
-$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%6000;paused=!paused;state()}
+$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%(guest?10500:6000);paused=!paused;if(guest&&!paused){spinning=true;updateFlip()}state()}
 function load(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.append(s)})}
 let tools
 async function screenshot(m){
@@ -237,6 +242,9 @@ async function lookup(raw){
  const response=await fetch('/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),signal:AbortSignal.timeout(36000)})
  const next=await response.json()
  if(!next.n||!next.id||!next.u)throw Error()
+ if(next.worth==null&&['GitHub','GitLab','Bluesky','Mastodon','DEV Community'].includes(next.n)){
+  try{const {recover}=await import('./recover.js');await recover(next)}catch{}
+ }
  if(next.n==='X'){
  if(next.worth==null)await screenshot(next).catch(()=>{})
  const handle=new URL(url).pathname.split('/').filter(Boolean)[0]?.replace(/^@/,'')
@@ -249,7 +257,7 @@ $('#lookup').onsubmit=async e=>{
  const all=[...new Set(link.value.trim().split(/[\s,;]+/).filter(Boolean))]
  if(!all.length)return
  const urls=all.slice(0,12)
- busy=true;link.readOnly=true;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=true
+ busy=true;updateShare();link.readOnly=true;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=true
  msg.textContent='Reading public activity…'
  let added=0,duplicate=0,errors=0,extra=all.length-urls.length
  try{
@@ -267,16 +275,24 @@ $('#lookup').onsubmit=async e=>{
  }
  if(added||duplicate)link.value=''
  msg.textContent=[added?'Paste another link or flip the card.':'',duplicate?'Duplicate profiles counted once.':'',errors?errors+' unsupported or unreadable.':'',extra?'Up to 12 profiles per card.':''].filter(Boolean).join(' ')
- }finally{busy=false;link.readOnly=false;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=false}
+ }finally{busy=false;link.readOnly=false;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=false;updateShare()}
 }
 
-const readyArt=Promise.all([...assets,...Object.values(logos)].map(img=>img.decode())).then(()=>true,()=>false)
+const readyArt=Promise.allSettled([...assets,...Object.values(logos)].map(img=>img.decode()))
+async function ensureArt(){
+ const required=[assets[style],assets[2],...accounts.map(a=>logos[iconName(a.n)])]
+ await Promise.all(required.map(async img=>{
+ if(img.naturalWidth)return
+ try{await img.decode()}catch{img.src=img.src;await img.decode()}
+ }))
+ await document.fonts.ready
+}
 const dialog=$('#film'),player=$('#player'),hint=$('#hint'),progress=$('#progress')
 let session,videoURL
 function download(file,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
-$('#saveImage').onclick=async()=>{await readyArt;await document.fonts.ready;draw(.52);canvas.toBlob(file=>{if(file)download(file,'Socialworth-'+model.id+(back?'-profiles':'-worth')+'.png')})}
+$('#saveImage').onclick=async()=>{try{await ensureArt()}catch{msg.textContent='Image unavailable. Please retry.';return}draw(.52);canvas.toBlob(file=>{if(file)download(file,'Socialworth-'+model.id+(back?'-profiles':'-worth')+'.png')})}
 function beat(audio,dest,seconds){
  const notes=[[220,330,440,554,660],[110,147,165,220,294],[196,247,294,370,440],[165,247,330,392,494],[110,165,220,330,440],[196,220,294,330,392],[130,196,247,294,392]][style===7?seed%7:style]
  function note(time,freq,end,len,vol,type='sine'){
@@ -314,7 +330,7 @@ $('#record').onclick=async()=>{
  if(session!==s)return
  s.dest=s.audio.createMediaStreamDestination();s.stream.addTrack(s.dest.stream.getAudioTracks()[0])}catch{s.dest=null}
  }
- if(!await readyArt)throw Error();await document.fonts.ready;if(session!==s)return
+ await ensureArt();if(session!==s)return
  const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
  if(!type)throw Error()
  const rec=s.rec=new MediaRecorder(s.stream,{mimeType:type,videoBitsPerSecond:6000000}),parts=[]
@@ -350,7 +366,220 @@ $('#record').onclick=async()=>{
 }
 let last=0
 function preview(now){
- if(!session&&!paused&&now-last>40){last=now;draw(((now-clock)%6000)/6000)}
+ if(direction&&!session&&!paused&&now-last>40){last=now;draw(((now-clock)%(guest?10500:6000))/(guest?10500:6000))}
  requestAnimationFrame(preview)
 }
-state();suggest();direct();draw(.48);Promise.all([document.fonts.ready,readyArt]).then(()=>draw(.48));requestAnimationFrame(preview)
+const cardId=new URLSearchParams(location.search).get('c')
+const guest=cardId!==null
+let spinning=guest&&!paused,frameState=null,lastLink='',lastKey='',publishing=false
+const camera=$('#motion'),layer=$('#overlay'),strength=$('#strength')
+const subjects=[
+ ['Ronin','fire'],['Nova','neon'],['Kickoff','Ronaldo gold stadium'],['Open source','GitHub code'],['Founder','LinkedIn sunrise'],['Photographer','Instagram dream'],['Night shift','X city'],['Storyteller','Reddit aurora'],['Skyline','Tokyo neon'],['First light','morning sun'],['After hours','jazz music'],['Trailblazer','forest wings']
+]
+const looks=[['Embers','red fire',4],['Blizzard','icy blue snow',2],['Monsoon','purple storm rain',3],['Halo','gold aurora',1],['Petal','pink flower',3],['Midnight','blue midnight neon',2],['Electric','violet neon fast',4],['Ice','silver winter',0],['Mist','teal slow dream',3],['Sunburst','orange sunset',1]]
+const library=subjects.flatMap(([subject,topic],j)=>looks.map(([finish,fx,m],k)=>{
+ const character=j===0?0:j===1?1:(j+k)%2
+ return {name:subject+' · '+finish,prompt:subject+' · '+finish+' · '+styles[character]+' '+topic+' '+fx,character,m,fx,hue:[3,193,262,42,327,218,283,0,166,20][k],overlay:j>=2&&j<=7?1+(k%3):0}
+}))
+let selected=0
+function preset(i){
+ selected=(i+library.length)%library.length
+ const item=library[selected]
+ variation=0;back=false;promptBox.value=item.prompt;camera.selectedIndex=item.m;layer.selectedIndex=item.overlay;direct();rail()
+ $('#catalog').close();if($('#search').value)$('#search').value=''
+}
+function tile(i,small){
+ const item=library[i],b=document.createElement('button'),art=document.createElement('span')
+ b.className='swatch';b.title=item.name;b.setAttribute('aria-label',item.name);b.setAttribute('aria-pressed',String(promptBox.value===item.prompt))
+ art.style.backgroundImage='linear-gradient(0deg,hsl('+item.hue+' 92% 44% / .68), transparent 85%),url('+assets[item.character].src+')'
+ art.style.filter=item.hue===0?'grayscale(1)':'hue-rotate('+(item.hue-(item.character?240:10))+'deg)'
+ b.append(art);if(!small)b.append(item.name);b.onclick=()=>preset(i);return b
+}
+function rail(){
+ const buttons=[-1,1].map(d=>{
+ const b=document.createElement('button');b.textContent=d>0?'⌄':'⌃';b.setAttribute('aria-label',d>0?'Next style':'Previous style');b.onclick=()=>preset(selected+d);return b
+ })
+ $('#rail').replaceChildren(buttons[0],...[-1,0,1].map(d=>tile((selected+d+120)%120,true)),buttons[1])
+}
+function gallery(){
+ const q=$('#search').value.toLowerCase().trim()
+ const tiles=library.flatMap((a,i)=>a.prompt.toLowerCase().includes(q)?[tile(i,false)]:[])
+ $('#grid').replaceChildren(...(tiles.length?tiles:['Try a mood, color or platform.']))
+}
+$('#browse').onclick=()=>{gallery();$('#catalog').showModal()}
+$('#search').oninput=gallery
+$('#effects').onclick=()=>$('#controls').showModal()
+document.querySelectorAll('.dismiss').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+for(const el of [camera,layer,strength])el.oninput=()=>{direct();updateShare()}
+function cheer(){
+ const tech=accounts.some(a=>['GitHub','GitLab','DEV Community'].includes(a.n))
+ if(/ronaldo|cr7|football|messi|kickoff/i.test(promptBox.value))return tech?'Train like Ronaldo. Ship one small fix today and enjoy the win.':'Take a cue from Ronaldo. Practice one move today. Enjoy getting better.'
+ const lines={GitHub:'One small commit today can make someone’s work easier tomorrow.',X:'Share one thing you learned today. It could save someone an hour.',LinkedIn:'Write about a mistake you fixed. Someone else is working through it.',Reddit:'A thoughtful reply can turn a stranger into a regular.',Instagram:'Post one frame you love. Let your eye lead the next one.'}
+ return lines[accounts[0]?.n]||'Keep showing up for the work you enjoy. Small wins count.'
+}
+function profilePanel(c,a,y){
+ rect(c,42,y,636,93,28,'#0b0914e8');badge(c,a.n,99,y+47,54)
+ imprint(c,a.n,149,y+28,21,310,'#deccff')
+ imprint(c,'@'+a.id,149,y+61,27,348)
+ imprint(c,a.worth==null?'Profile':money(a.worth),649,y+49,26,131,'white',650,'right')
+}
+const captures=new Map()
+function captureProfiles(){
+ if(layer.selectedIndex!==4)return
+ for(const a of accounts){
+  if(captures.has(a.u))continue
+  captures.set(a.u,null)
+  fetch('https://image.thum.io/get/width/1000/crop/750/maxAge/1/noanimate/'+a.u,{referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(16000)})
+   .then(async res=>{
+    if(!res.ok)return
+    const pic=await createImageBitmap(await res.blob())
+    if(pic.width>=700&&pic.height>=300)captures.set(a.u,pic)
+    if(paused&&!session)draw(.48)
+   }).catch(()=>{})
+ }
+}
+function extras(c,t){
+ const level=layer.selectedIndex
+ if(!level||!accounts.length)return
+ const a=accounts[Math.floor(t*accounts.length)%accounts.length]
+ const y=level===3?442:535
+ c.save()
+ c.translate(0,7*Math.sin(t*6.28))
+ if(level===4){
+  const capture=captures.get(a.u)
+  if(capture?.width){
+   const height=Math.min(capture.height,capture.width*.41)
+   c.save();c.translate(360,521);c.rotate(.025*Math.sin(t*6))
+   rect(c,-304,-124,608,248,29,'#fdfdfd')
+   c.beginPath();c.roundRect(-298,-118,596,236,24);c.clip()
+   c.drawImage(capture,0,0,capture.width,height,-298,-118,596,236)
+   c.restore()
+  }else profilePanel(c,a,535)
+  c.restore();return
+ }
+ if(level===1||level===3){
+ profilePanel(c,a,y)
+ }
+ if(level===2||level===3){
+ const top=level===3?548:526,line=cheer(),split=line.lastIndexOf(' ',Math.ceil(line.length*.56))
+ rect(c,42,top,636,112,27,'#fbf8ffff')
+ imprint(c,'Socialworth',68,top+23,19,280,'#7744aa')
+ imprint(c,line.slice(0,split),68,top+52,23,580,'#14101d')
+ imprint(c,line.slice(split+1),68,top+82,23,580,'#14101d')
+ }
+ c.restore()
+}
+function zoom(t){
+ const x=(1-Math.cos(t*Math.PI*2))/2
+ const values=[0,t,1-t,x,(1-(t*12)%1)**3]
+ return 1+Number(strength.value)*.003*values[camera.selectedIndex]
+}
+function snapshot(){
+ return JSON.stringify({accounts:accounts.map(({id,n,u,worth,scope})=>({id,n,u,worth,scope})),theme:promptBox.value,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value)})
+}
+function updateShare(){
+ if(guest)return
+ const same=lastLink&&lastKey===snapshot()
+ $('#publish').disabled=busy||!accounts.length||publishing
+ $('#publish').textContent=same?'Copy link':'Create link'
+ $('#openLink').hidden=!same;$('#publicURL').hidden=!same
+ $('#shareStatus').textContent=same?'Anyone with this link can view your card.':'Includes your profile links, estimates and inspiration.'
+ $('#publish').parentElement.hidden=!accounts.length
+ for(const b of [$('#saveImage'),$('#record')])b.disabled=busy||!accounts.length
+}
+$('#publish').onclick=async()=>{
+ const key=snapshot()
+ if(!accounts.length||busy||publishing)return
+ publishing=true;updateShare()
+ try{
+ if(lastKey!==key){
+ $('#shareStatus').textContent='Creating your link…'
+ const r=await fetch('/api/cards',{method:'POST',headers:{'Content-Type':'application/json'},body:key})
+ const result=await r.json()
+ if(!r.ok||!result.id)throw Error(String(r.status))
+ lastKey=key;lastLink=location.origin+'/?c='+result.id
+ }
+ if(key!==snapshot())return
+ $('#openLink').href=lastLink;$('#publicURL').value=lastLink
+ publishing=false;updateShare()
+ try{await navigator.clipboard.writeText(lastLink);$('#shareStatus').textContent='Link copied. Anyone with it can view your card.'}
+ catch{$('#publicURL').select();$('#shareStatus').textContent='Copy your link below.'}
+ }catch(err){publishing=false;updateShare();$('#shareStatus').textContent=err.message==='429'?'Link limit reached. Try again in ten minutes.':'Could not save the link. Please retry shortly.'}
+ finally{if(publishing){publishing=false;updateShare()}}
+}
+function visit(a){
+ const url=document.createElement('a'),img=document.createElement('img')
+ url.href=a.u;url.target='_blank';url.rel='noopener noreferrer';img.src=logos[iconName(a.n)].src;img.alt=a.n
+ url.append(img,'@'+a.id);return url
+}
+async function showShared(){
+ try{
+ if(!/^[a-f0-9]{32}$/.test(cardId))throw Error()
+ const r=await fetch('/api/cards/'+cardId)
+ if(!r.ok)throw Error()
+ const data=await r.json()
+ sessionSeed=data.sessionSeed;variation=data.variation;promptBox.value=data.theme
+ camera.selectedIndex=data.motion;layer.selectedIndex=data.overlay;strength.value=data.strength
+ accounts.push(...data.accounts)
+ refresh()
+ $('#handle').textContent='@'+model.id
+ document.title='@'+model.id+' · Socialworth'
+ $('#about').textContent=cheer()
+ $('#visitLinks').replaceChildren(...accounts.map(visit))
+ $('#duration').textContent='360°'
+ await readyArt;document.body.classList.remove('loading');restart()
+ }catch{
+ $('#handle').textContent='Card unavailable'
+ $('#about').textContent='Check the link or make a new card.'
+ document.body.classList.add('missing');$('#disclaimer').hidden=true
+ }
+}
+function cardClick(e){
+ const r=canvas.getBoundingClientRect()
+ const {side,scale,edge,a}=frameState||{side:back?-1:1,scale:1,edge:0,a:1}
+ const tx=(e.clientX-r.left)*720/r.width-360,ty=(e.clientY-r.top)*1280/r.height-640
+ const local=tx/(a*scale-tx*edge/1970)
+ const x=360+local,y=640+ty*(1970+local*edge)/(1970*scale)
+ const n=accounts.length
+ if(a>.45&&n){
+ const cols=n>7?Math.ceil(n/2):n,s=n>7?65:Math.min(84,551/cols),gap=Math.min(148,874/n)
+ const hit=accounts.find((acc,i)=>{
+ const row=Math.floor(i/cols),len=Math.min(cols,n-row*cols)
+ if(side<0)return x>46&&x<674&&Math.abs(y-(692-gap*(n-1)/2+i*gap))<gap*.45
+ return Math.abs(x-(360+(i%cols-(len-1)*.5)*(s+15)))<s*.58&&Math.abs(y-(n>7?1087+row*83:1120))<s*.58
+ })
+ if(hit){window.open(hit.u,'_blank','noopener,noreferrer');return}
+ }
+ flip()
+}
+function pulse(){
+ if(document.hidden)return
+ try{
+ let browser=localStorage.getItem('sw-visitor')
+ if(!browser){browser=crypto.randomUUID().replaceAll('-','');localStorage.setItem('sw-visitor',browser)}
+ fetch('/api/pulse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser})}).catch(()=>{})
+ }catch{}
+}
+pulse();setInterval(pulse,45000);document.addEventListener('visibilitychange',pulse)
+
+const galleryPeople=[
+ ['LinkedIn','Justin Welsh','https://www.linkedin.com/in/justinwelsh','Turn one problem you solved into a short lesson.',44],
+ ['X','Pieter Levels','https://x.com/levelsio','Build in public. Show what changed since yesterday.',63],
+ ['Instagram','Peter McKinnon','https://www.instagram.com/petermckinnon/','Tell a story in three frames. Start with the light.',53],
+ ['Reddit','Poem_for_your_sprog','https://www.reddit.com/user/Poem_for_your_sprog/','Find a thread you love. Add a reply only you could write.',75],
+ ['GitHub','Sindre Sorhus','https://github.com/sindresorhus','Make a tiny tool for a problem you keep facing.',38]
+]
+function people(){
+ for(const [platform,name,url,copy,index] of galleryPeople){
+ const card=document.createElement('article'),person=document.createElement('a'),desc=document.createElement('p'),b=document.createElement('button'),icon=document.createElement('img')
+ card.style.backgroundImage='linear-gradient(transparent 8%,#09090cbf 38%,#0f0f15 63%), url('+assets[library[index].character].src+')'
+ card.style.setProperty('--tone',library[index].hue)
+ icon.src=logos[iconName(platform)].src;icon.alt=platform
+ person.href=url;person.target='_blank';person.rel='noopener noreferrer';person.append(icon,name)
+ desc.textContent=copy;b.textContent='Try this style';b.onclick=()=>{preset(index);$('.setup').scrollIntoView({behavior:'smooth',block:'start'})}
+ card.append(person,desc,b);$('#examples').append(card)
+ }
+}
+
+
+state();if(guest){showShared()}else{people();rail();suggest();direct();draw(.48)};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
