@@ -34,17 +34,18 @@ try{
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
  await send('Runtime.enable');await send('Page.enable')
  for(const [width,height,mobile] of [[1440,900,false],[390,844,true]]){
+  await evaluate('try{localStorage.clear()}catch{}')
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile})
   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
   await new Promise(ok=>setTimeout(ok,1800))
   const layout=await evaluate(`(()=>{const r=s=>{const b=document.querySelector(s).getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height}};return {width:innerWidth,height:innerHeight,scrollW:document.documentElement.scrollWidth,scrollH:document.documentElement.scrollHeight,card:r('#preview'),tools:r('.studioTools'),gallery:!!document.querySelector('#inspired')}})()`)
-  console.log("Layout check",width,layout);assert.equal(layout.scrollW,layout.width);assert(layout.scrollH<=layout.height+2);assert.equal(layout.gallery,false);assert(layout.card.y+layout.card.h<=layout.height+2)
-  const dialogs=await evaluate(`(()=>{document.querySelector('#stylePrompt').click();const opened=document.querySelector('#styleDialog').open;document.querySelector('#styleDialog').close();document.querySelector('#browse').click();const catalog=document.querySelector('#catalog').open;document.querySelector('#catalog').close();document.querySelector('#effects').click();const effects=document.querySelector('#controls').open;document.querySelector('#controls').close();return {opened,catalog,effects}})()`)
+  assert.equal(layout.scrollW,layout.width);assert(layout.scrollH<=layout.height+2);assert.equal(layout.gallery,false);assert(layout.card.y+layout.card.h<=layout.height+2)
+  const shot=await send('Page.captureScreenshot',{format:'png'})
+  await fs.writeFile('/private/tmp/socialworth-guided-'+width+'.png',Buffer.from(shot.data,'base64'))
+  const dialogs=await evaluate(`(()=>{document.querySelector('#browse').click();const catalog=document.querySelector('#catalog').open;document.querySelector('#stylePrompt').click();const opened=document.querySelector('#styleDialog').open&&!document.querySelector('#catalog').open;document.querySelector('#styleDialog').close();document.querySelector('#effects').click();const effects=document.querySelector('#controls').open;document.querySelector('#controls').close();return {opened,catalog,effects}})()`)
   assert(dialogs.opened&&dialogs.catalog&&dialogs.effects)
   const profile=await evaluate(`(async()=>{document.querySelector('#link').value='https://github.com/example';document.querySelector('#lookup').requestSubmit();for(let i=0;i<50&&(document.querySelector('#insightsOpen').hidden||document.querySelector('#record').disabled);i++)await new Promise(r=>setTimeout(r,100));const visible=!document.querySelector('#insightsOpen').hidden;document.querySelector('#insightsOpen').click();const open=document.querySelector('#insightsDialog').open,rows=document.querySelectorAll('#accounts li').length;document.querySelector('#insightsDialog').close();return {visible,open,rows,videoEnabled:!document.querySelector('#record').disabled}})()`)
   assert(profile.visible&&profile.open&&profile.rows===1&&profile.videoEnabled)
-  const shot=await send('Page.captureScreenshot',{format:'png'})
-  await fs.writeFile('/private/tmp/socialworth-studio-'+width+'.png',Buffer.from(shot.data,'base64'))
   console.log(width,layout,dialogs)
  }
  assert.deepEqual(errors,[])

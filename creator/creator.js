@@ -325,6 +325,7 @@ function updateFlip(){
  $('#flip').title=flipLabel;$('#flip').setAttribute('aria-label',flipLabel)
  $('#flip').setAttribute('aria-pressed',String(back))
  $('#saveImage').title=back?'Save back':'Save card';$('#saveImage').setAttribute('aria-label',$('#saveImage').title)
+ $('#saveImage .buttonLabel').textContent=back?'Save back':'Save card'
  canvas.setAttribute('aria-label',!accounts.length?'Add your profile':back?list().map(a=>a.n+' @'+a.id).join(', '):'@'+model.id+' · '+money(model.worth)+' · '+list().length+(list().length===1?' profile':' profiles'))
 }
 function flip(){
@@ -394,7 +395,7 @@ async function screenshot(m){
 function refresh(){
  const values=accounts.map(a=>a.worth).filter(Number.isFinite).sort((a,b)=>b-a)
  model=accounts.length?{id:accounts[0].id,worth:portfolioWorth(accounts)}:{id:'midnight',worth:1280,scope:'Sample'}
- link.placeholder=accounts.length?'Add another profile':'Paste an X link or @username'
+ link.placeholder=accounts.length?'Add another profile':'Paste a profile link or @username'
  $('#accounts').replaceChildren(...accounts.map(a=>{
  const li=document.createElement('li'),url=document.createElement('a'),img=document.createElement('img'),copy=document.createElement('span'),name=document.createElement('strong'),handle=document.createElement('span'),value=document.createElement('span'),remove=document.createElement('button')
  url.href=a.u;url.target='_blank';url.rel='noopener noreferrer'
@@ -842,7 +843,8 @@ function gallery(){
  const tiles=library.flatMap((a,i)=>(a.prompt+" "+a.fx+" "+portraits[i].tags).toLowerCase().includes(q)?[tile(i,false)]:[])
  $('#grid').replaceChildren(...(tiles.length?tiles:['Try a mood, color or platform.']))
 }
-$('#stylePrompt').onclick=()=>{$('#styleDialog').showModal();promptBox.focus()}
+$('#stylePrompt').onclick=()=>{if($('#catalog').open)$('#catalog').close();$('#styleDialog').showModal();promptBox.focus()}
+$('#styleDialog').addEventListener('close',()=>$('#browse').focus())
 $('#insightsOpen').onclick=()=>$('#insightsDialog').showModal()
 $('#sound').onchange=()=>{const use=$('.soundToggle use');use.setAttribute('href',$('#sound').checked?'#i-sound':'#i-mute');$('.soundToggle').title=$('#sound').checked?'Mute beat':'Enable beat'}
 $('#browse').onclick=()=>{gallery();$('#catalog').showModal()}
@@ -945,6 +947,7 @@ function updateShare(){
  const same=lastLink&&lastKey===snapshot()
  $('#publish').disabled=busy||!accounts.length||publishing
  $('#publish').title=same?'Copy link':'Create link';$('#publish').setAttribute('aria-label',$('#publish').title)
+ $('#publish .buttonLabel').textContent=$('#publish').title
  $('#openLink').hidden=!same;$('#publicURL').hidden=!same
  if(same){$('#openLink').href=lastLink;$('#publicURL').value=lastLink}
  $('#shareStatus').textContent=same?'Anyone with this link can view your card.':'Anyone with the link can view your card.'
