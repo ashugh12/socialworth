@@ -104,7 +104,13 @@ The open-source edition uses generated backgrounds and a same-origin leaderboard
 
 [MIT](LICENSE) for Socialworth code. Bundled Lucide, Simple Icons, font, word vector and Tesseract assets retain their own licenses in web, web/fonts and web/ocr. Platform marks belong to their respective owners.
 
+### Private browser X analytics
+
+On a supported desktop browser, click **Connect X**, open X Analytics and sign in, select 7D, then share the X analytics tab using the browser's own permission picker. Scroll to the account overview engagement tiles while the local scanner reads them. The browser uses an adaptation of Freefall's MIT-licensed frame-change gate with the bundled Tesseract WebAssembly OCR. Captured frames, OCR text and analytics remain in the creator’s current browser. Sharing ends as soon as the seven-day card is calculated. No screenshots, session credentials, connector installation or cloud compute are used. Browser-captured estimates are creator-provided; public card sharing and leaderboard submission remain explicit actions.
+
 ### Connected X with Freefall
+
+The optional native connector below remains available as a direct card-opening tool. The public creator's Connect X button uses the private tab-sharing workflow above.
 
 Use the creator's own browser to read the X account analytics. Freefall detects changed frames after the agent scrolls the visible dashboard, while Agent Reach provides the dedicated browser and retained X sign-in. The collector selects seven days and, when available, three months. It reads only the signed-in account's visible engagement metrics and opens Socialworth with the resulting card. The numeric capture is processed in the creator's browser. Only an explicitly shared card creates a public link. No browser hosting account, cookies, credentials, screenshots or private analytics uploads are required.
 
@@ -117,9 +123,9 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r scripts/freefall-x-requirements.txt
 agent-reach add twitter
-python scripts/freefall_x.py --serve
+python scripts/freefall_x.py
 ```
 
-Open [Socialworth](https://socialworth-cards.dotingferry32.chatgpt.site/) and click **Connect X with Freefall** while the local connector runs. If the browser asks for local network access, allow it for Socialworth. Sign into X in the Agent Reach window if prompted. The card updates automatically and you can click Connect again to refresh. The connector binds exclusively to the local device and accepts requests only from the Socialworth origin. X may request sign-in after its session expires. You can also run `python scripts/freefall_x.py` for a direct card-opening scan without the long-running connector. The collector is local and needs to run on each creator's device, so the website has no dependency on the Socialworth developer's Mac. The script's `--handle` option can verify an expected X account, and `--no-open` is a local test mode. The displayed estimate is creator-provided and is unverified for public ranking purposes.
+Run `python scripts/freefall_x.py` for a direct card-opening scan. Sign into X in the Agent Reach window if prompted. X may request sign-in after its session expires. The optional loopback connector is retained for local development; the public browser workflow requires no local service. The collector is local and needs to run on each creator's device, so the website has no dependency on the Socialworth developer's Mac. The script's `--handle` option can verify an expected X account, and `--no-open` is a local test mode. The displayed estimate is creator-provided and is unverified for public ranking purposes.
 
 Test the card flow with `node scripts/build-worker.mjs --creator --local-metrics` and `node scripts/test-connected-x.mjs`.

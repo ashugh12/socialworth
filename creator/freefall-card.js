@@ -19,8 +19,8 @@ export function freefallAccount(evidence,estimate,now=Date.now()){
  const shot={days:7,impressions:week.impressions,likes:week.likes,replies:week.replies,reposts:week.reposts}
  const worth=estimate(shot)
  if(!Number.isFinite(worth))throw Error('Could not estimate worth.')
- const id=evidence.handle
- return {id,n:'X',u:'https://x.com/'+id,scope:'Connected X analytics',worth,summary:{...week,quarter,capturedFrames:evidence.frames,coverage:'Local Freefall capture · 7 days',source:'Freefall + Agent Reach · creator-provided',observed:evidence.observed},film:null}
+ const id=evidence.handle,browser=evidence.source==='browser'
+ return {id,n:'X',u:'https://x.com/'+id,scope:'Connected X analytics',worth,summary:{...week,quarter,capturedFrames:evidence.frames,coverage:browser?'Private browser capture · 7 days':'Local Freefall capture · 7 days',source:browser?'On-device browser OCR · creator-provided':'Freefall + Agent Reach · creator-provided',observed:evidence.observed},film:null}
 }
 export function decodeFreefall(fragment){
  if(!fragment.startsWith('#freefall='))return null

@@ -1,3 +1,4 @@
+import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate} from './browser-x.js'
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
@@ -429,7 +430,7 @@ async function refreshMonitor(){
  try{
   const updated=await lookup(monitored.u)
   if(!monitored||updated.u.toLowerCase()!==monitored.u.toLowerCase())return
-  if(monitored.scope==='Connected X analytics'){monitorEvidence();$('#monitorTimestamp').textContent='Run the Freefall connector to refresh your connected account.';return}
+  if(monitored.scope==='Connected X analytics'){monitorEvidence();$('#monitorTimestamp').textContent='Connect X again to refresh your analytics.';return}
   if(updated.worth!=null||monitored.worth==null){Object.assign(monitored,updated);refresh()}
   else{$('#monitorTimestamp').textContent='Refresh unavailable · showing previous capture';return}
   monitorEvidence()
@@ -460,39 +461,83 @@ $('#closeMonitor').onclick=()=>$('#xMonitor').close()
 $('#xMonitor').onclose=()=>{clearInterval(monitorTimer);clearTimeout(timelineTimer);monitored=null;$('#xTimeline').replaceChildren()}
 let busy=false,auto
 const msg=$('#message'),link=$('#link')
-const connectDialog=$('#connectDialog'),connectButton=$('#connectX'),connectionState=$('#connectionState'),connectProgress=$('#connectProgress'),connectSetup=$('#connectSetup')
-const localConnector='http://127.0.0.1:47691'
-let connecting=false
+const connectDialog=$('#connectDialog'),connectButton=$('#connectX'),connectionState=$('#connectionState'),connectProgress=$('#connectProgress'),capturePreview=$('#capturePreview'),shareAnalytics=$('#shareAnalytics'),scrollAnalytics=$('#scrollAnalytics')
+let captureRun=null
 function applyFreefallCapture(evidence){
  const account=freefallAccount(evidence,estimateFreefall)
  const index=accounts.findIndex(a=>a.u.toLowerCase()===account.u.toLowerCase())
  if(index>=0)accounts[index]=account
  else if(accounts.length<12)accounts.push(account)
  else throw Error('Your card already has 12 profiles.')
- refresh();updateShare();msg.textContent='Freefall analytics captured. Your worth card is ready.'
+ refresh();updateShare();msg.textContent='Creator analytics captured. Your worth card is ready.'
  connectionState.textContent='Captured · @'+account.id
 }
-async function scanFreefall(){
- if(connecting||busy)return
- connecting=true;connectButton.disabled=true;connectSetup.hidden=true;connectProgress.textContent='Connecting to Freefall on your device…';connectDialog.showModal()
- try{
-  const status=await fetch(localConnector+'/health',{cache:'no-store',signal:AbortSignal.timeout(5000)})
-  if(!status.ok)throw Error('Freefall is unavailable.')
-  if((await status.json()).busy)throw Error('A local scan is already running. Wait for it to finish and try again.')
-  connectProgress.textContent='Open the Agent Reach browser if X asks you to sign in. Freefall will scan your analytics automatically.'
-  const selected=accounts.filter(a=>a.n==='X'),handle=selected.length===1?selected[0].id:null
-  const response=await fetch(localConnector+'/capture',{method:'POST',headers:{'Content-Type':'application/json','X-Socialworth-Freefall':'1'},body:JSON.stringify({handle}),signal:AbortSignal.timeout(330000)})
-  const evidence=await response.json();if(!response.ok)throw Error(evidence.error||'Freefall was unable to scan X.')
-  applyFreefallCapture(evidence);connectDialog.close()
- }catch(error){
-  if(error.name==='TypeError'||error.name==='TimeoutError'||error.message==='Freefall is unavailable.'){
-   connectProgress.textContent='Start the Freefall connector on your device, then try again. If your browser asks for local network access, allow it.';connectSetup.hidden=false
-  }else connectProgress.textContent=error.message||'Freefall could not scan your X account.'
- }finally{connecting=false;connectButton.disabled=false}
+function stopBrowserCapture(){
+ const run=captureRun;if(!run)return
+ run.cancelled=true;run.stream?.getTracks().forEach(track=>track.stop());run.worker?.terminate().catch(()=>{})
+ capturePreview.srcObject=null;capturePreview.hidden=true;scrollAnalytics.hidden=true;captureRun=null;shareAnalytics.disabled=false
 }
-connectButton.onclick=scanFreefall
-$('#retryConnection').onclick=()=>{connectDialog.close();scanFreefall()}
+connectButton.onclick=()=>{
+ if(busy)return
+ connectProgress.textContent='Open X Analytics, sign in, choose 7D, then share the X tab.'
+ shareAnalytics.disabled=!navigator.mediaDevices?.getDisplayMedia
+ if(shareAnalytics.disabled)connectProgress.textContent='Open Socialworth in a desktop browser that supports tab sharing, such as Chrome.'
+ connectDialog.showModal()
+}
 $('#closeConnection').onclick=()=>connectDialog.close()
+connectDialog.onclose=stopBrowserCapture
+scrollAnalytics.onclick=async()=>{
+ try{await captureRun?.controller?.forwardWheel(capturePreview);connectProgress.textContent='Scroll the analytics preview down to the metric tiles.';scrollAnalytics.hidden=true}
+ catch{connectProgress.textContent='Scroll down inside your X analytics tab, then return here.'}
+}
+shareAnalytics.onclick=async()=>{
+ if(captureRun||!navigator.mediaDevices?.getDisplayMedia)return
+ const run={cancelled:false,controller:typeof CaptureController==='function'?new CaptureController():null,stream:null,worker:null}
+ captureRun=run;shareAnalytics.disabled=true
+ try{
+  const options={video:{displaySurface:'browser'},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'exclude',surfaceSwitching:'exclude',...(run.controller?{controller:run.controller}:{})}
+  run.stream=await navigator.mediaDevices.getDisplayMedia(options)
+  if(run.cancelled){run.stream.getTracks().forEach(track=>track.stop());return}
+  const track=run.stream.getVideoTracks()[0]
+  if(track?.getSettings().displaySurface!=='browser')throw Error('Share only the X analytics browser tab. Try again.')
+  try{run.controller?.setFocusBehavior('no-focus-change')}catch{}
+  track.addEventListener('ended',()=>{if(captureRun===run){stopBrowserCapture();connectProgress.textContent='Tab sharing stopped. Share again to scan.'}},{once:true})
+  capturePreview.srcObject=run.stream;capturePreview.hidden=false;await capturePreview.play()
+  scrollAnalytics.hidden=typeof run.controller?.forwardWheel!=='function'
+  connectProgress.textContent='Reading your shared tab privately. Scroll to the engagement tiles when prompted.'
+  tools??=Promise.all([load('/ocr/tesseract.min.js'),load('/ocr-read.js')]);await tools
+  if(run.cancelled)return
+  run.worker=await screenshotWorker()
+  if(run.cancelled){await run.worker.terminate().catch(()=>{});return}
+  await run.worker.setParameters({tessedit_pageseg_mode:'11'})
+  const canvas=document.createElement('canvas'),gate=new FrameGate(),started=Date.now()
+  const selected=accounts.filter(a=>a.n==='X'),expected=selected.length===1?selected[0].id:null
+  let state={}
+  while(!run.cancelled&&Date.now()-started<120000){
+   if(capturePreview.videoWidth){
+    const width=capturePreview.videoWidth,height=capturePreview.videoHeight
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+    canvas.getContext('2d').drawImage(capturePreview,0,0,width,height)
+    if(gate.changed(canvas)){
+     const result=await run.worker.recognize(canvas,{}, {tsv:true,text:false})
+     if(run.cancelled)return
+     const frame=inspectAnalyticsFrame(ocrWords(result.data.tsv))
+     if(frame?.handle&&expected&&frame.handle.toLowerCase()!==expected.toLowerCase())throw Error('The shared X account does not match your added profile.')
+     state=mergeFrame(state,frame,expected)
+     if(state.invalid)connectProgress.textContent='Metrics changed during capture. Return to the 7D overview to rescan.'
+     else if(state.complete){
+      applyFreefallCapture({version:1,source:'browser',handle:state.handle,week:state.metrics,quarter:null,frames:state.frames,observed:Date.now()})
+      connectDialog.close();return
+     }else if(state.range7)connectProgress.textContent='Seven-day view confirmed. Scroll down to impressions, likes, replies and reposts.'
+     else connectProgress.textContent='Show your X account overview with all seven daily chart dates visible.'
+    }
+   }
+   await new Promise(resolve=>setTimeout(resolve,900))
+  }
+  if(!run.cancelled)throw Error('The complete analytics could not be read. Return to the 7D overview and share again.')
+ }catch(error){if(!run.cancelled)connectProgress.textContent=error.name==='NotAllowedError'?'Tab sharing permission is needed. Select your X analytics tab to try again.':error.message||'Could not read this tab.'}
+ finally{if(captureRun===run)stopBrowserCapture()}
+}
 function importFreefallCapture(){
  if(!location.hash.startsWith('#freefall='))return
  const fragment=location.hash
