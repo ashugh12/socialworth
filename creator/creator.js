@@ -364,7 +364,7 @@ $('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(p
 function load(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.append(s)})}
 let tools
 async function screenshot(m){
- $('#message').textContent='Checking visible X posts…'
+ $('#message').textContent='Finding activity…'
  const res=await fetch('https://image.thum.io/get/width/1200/fullpage/maxAge/1/noanimate/'+m.u,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(24000)})
  if(!res.ok)return
  tools??=Promise.all([load('/ocr/tesseract.min.js'),load('/ocr-read.js')])
@@ -489,7 +489,7 @@ function renderXConnection(){
  $('#connectCheck').hidden=!account
  $('#connectLabel').textContent=account?'X connected':'Connect X'
  connectButton.title=account?'X connected. Click to refresh analytics.':'Connect your X analytics'
- if(!account){connectionState.textContent='Private analytics, processed on your device.';link.hidden=true;return}
+ if(!account){connectionState.textContent='';link.hidden=true;return}
  const date=new Date(account.summary?.observed||0).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
  const rank=account.rankStatus==='saved'?' · On leaderboard':account.rankStatus==='pending'?' · Saving rank…':account.rankStatus==='failed'?' · Ranking unavailable':''
  connectionState.textContent='@'+account.id+' · Captured '+date+(draftSaved?' · Saved on device':' · Browser storage unavailable')+rank
@@ -619,7 +619,7 @@ $('#lookup').onsubmit=async e=>{
  if(!all.length)return
  const urls=all.slice(0,12)
  busy=true;updateShare();link.readOnly=true;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=true
- msg.textContent='Socialworth agent is checking public activity…'
+ msg.textContent='Making your card…'
  let added=0,duplicate=0,errors=0,extra=all.length-urls.length
  try{
  for(let start=0;start<urls.length;start+=3){
@@ -651,7 +651,7 @@ async function ensureArt(){
 const dialog=$('#film'),player=$('#player'),hint=$('#hint'),progress=$('#progress')
 let session,videoURL
 const wanReady=wanAvailable().then(ready=>{
- if(ready){$('#record').textContent='Create cinematic video';$('#record').title=ready.backend==='community'?'Wan 2.2 · free community GPU':'Wan 2.2 · generated motion'}
+ if(ready){$('#record').textContent='Create cinematic video';$('#record').title='Create cinematic video'}
  return ready
 })
 function download(file,name){
@@ -698,11 +698,11 @@ $('#record').onclick=async()=>{
  }
  await ensureArt();if(session!==s)return
  let techData=null
- if(tech){progress.textContent='Reading public projects…';techData=await fetchTech(tech);if(session!==s)return}
+ if(tech){progress.textContent='Setting the scene…';techData=await fetchTech(tech);if(session!==s)return}
  const xAccount=accounts.find(a=>a.n==='X')
  let socialStages=[]
  if(socialAccounts().length){
-  progress.textContent='Preparing public posts…'
+  progress.textContent='Setting the scene…'
   socialStages=await Promise.all(socialAccounts().map(beginSocial))
   if(session!==s)return
   refresh()
@@ -710,12 +710,12 @@ $('#record').onclick=async()=>{
  const wan=await wanReady
  if(wan){
   if(session!==s)return
-  progress.textContent='Generating with Wan 2.2…';hint.textContent=wan.backend==='community'?'Free community GPU · only the inspiration prompt is sent.':'Creating original cinematic artwork.'
-  try{s.motion=await animateInspiration(promptBox.value,s.controller.signal,state=>{if(session===s)progress.textContent=state==='queued'?'Wan 2.2 · waiting for GPU':'Wan 2.2 · generating scene'},wan.backend)}
+  progress.textContent='Creating your scene…';hint.textContent='Good things take a moment.'
+  try{s.motion=await animateInspiration(promptBox.value,s.controller.signal,state=>{if(session===s)progress.textContent=state==='queued'?'Your scene is in line…':'Creating your scene…'},wan.backend)}
   catch{if(session!==s)return;s.wanUnavailable=true}
   if(session!==s){stop(s);return}
  }
- hint.textContent=(s.wanUnavailable?'Wan GPU unavailable · standard motion. ':'')+'Keep this tab open for '+seconds+' seconds.'
+ hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+'Keep this tab open for '+seconds+' seconds.'
  const socialCard=document.createElement('canvas')
  socialCard.width=720;socialCard.height=1280
  const socialCtx=socialCard.getContext('2d')
@@ -759,13 +759,13 @@ $('#record').onclick=async()=>{
  const mime=rec.mimeType.split(';')[0],file=new File(parts,'Socialworth-'+model.id+'-'+(artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+(mime==='video/mp4'?'.mp4':'.webm'),{type:mime})
  const video=document.createElement('video');video.src=videoURL=URL.createObjectURL(file);video.playsInline=video.controls=video.loop=true;video.muted=true
  player.replaceChildren(video);video.play().catch(()=>{})
- progress.textContent=s.motion?'Your Wan 2.2 video is ready':'Your video is ready'
+ progress.textContent='Your video is ready'
  $('#save').onclick=()=>download(file,file.name)
  const share=$('#share');share.hidden=!navigator.canShare?.({files:[file]})
  share.onclick=async()=>{try{await navigator.share({files:[file],title:'My Socialworth card'})}catch(e){if(e.name!=='AbortError')hint.textContent='Download to share from your device.'}}
  $('#ready').hidden=false
- hint.textContent=(s.wanUnavailable?'Wan GPU unavailable · standard motion. ':'')+(s.dest?'Unmute to hear the beat. ':'Silent video. ')+(share.hidden?'Download to share from your device.':'')
- }catch{if(session===s){progress.textContent='Video unavailable';hint.textContent='The renderer could not finish. Free GPU access may be busy. Retry or save your card as an image.'}}
+ hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+(s.dest?'Unmute to hear the beat. ':'Silent video. ')+(share.hidden?'Download to share from your device.':'')
+ }catch{if(session===s){progress.textContent='Video unavailable';hint.textContent='Please try again or save your card as an image.'}}
  finally{stop(s)}
 }
 let last=0
@@ -940,7 +940,7 @@ function visit(a){
 }
 async function showShared(){
  try{
- if(!/^[a-f0-9]{32}$/.test(cardId))throw Error()
+ if(!/^(?:[a-f0-9]{32}|s[A-Za-z0-9_-]{10,16000})$/.test(cardId))throw Error()
  const r=await fetch('/api/cards/'+cardId)
  if(!r.ok)throw Error()
  const data=await r.json()
@@ -986,7 +986,7 @@ function pulse(){
  fetch('/api/pulse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser})}).catch(()=>{})
  }catch{}
 }
-pulse();setInterval(pulse,45000);document.addEventListener('visibilitychange',pulse)
+if(!globalThis.SOCIALWORTH_STATELESS){pulse();setInterval(pulse,45000);document.addEventListener('visibilitychange',pulse)}
 
 const galleryPeople=[
  ['LinkedIn','Justin Welsh','https://www.linkedin.com/in/justinwelsh','Turn one problem you solved into a short lesson.',44],

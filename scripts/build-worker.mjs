@@ -17,7 +17,7 @@ const sources=[
  xpublic,
  socialpublic,
  await fs.readFile(path.join(root,cards?'creator/worker.js':'server/ranking.js'),'utf8')
-].join('\n')+(cards&&process.argv.includes('--local-metrics')?'\nexport {rankMetric,xSample,filmItems,analyzeLinks,handleMcp,analyzeProfile};':'')
+].join('\n')+(cards&&process.argv.includes('--vercel')?'\nexport {cleanSnapshot};':cards&&process.argv.includes('--local-metrics')?'\nexport {rankMetric,xSample,filmItems,analyzeLinks,handleMcp,analyzeProfile};':'')
 await fs.mkdir(dest+'/server',{recursive:true})
 await fs.mkdir(dest+'/client',{recursive:true})
 if(cards)await fs.writeFile(dest+'/client/freefall-market.js',slice(market,'const reportLink','function inspectContent')+slice(market,'function shotSummary','function quote')+'\nexport function estimateFreefall(shot){return Math.round(payouts.X*shotSummary(shot).engagement*100)/100}\n')

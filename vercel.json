@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "buildCommand": "node scripts/build-vercel-static.mjs",
+  "outputDirectory": "dist-creator/client",
+  "rewrites": [{"source": "/mcp", "destination": "/api/mcp"}]
+}

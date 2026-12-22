@@ -129,3 +129,17 @@ python scripts/freefall_x.py
 Run `python scripts/freefall_x.py` for a direct card-opening scan. Sign into X in the Agent Reach window if prompted. X may request sign-in after its session expires. The optional loopback connector is retained for local development; the public browser workflow requires no local service. The collector is local and needs to run on each creator's device, so the website has no dependency on the Socialworth developer's Mac. The script's `--handle` option can verify an expected X account, and `--no-open` is a local test mode. The displayed estimate is creator-provided and is unverified for public ranking purposes.
 
 Test the card flow with `node scripts/build-worker.mjs --creator --local-metrics` and `node scripts/test-connected-x.mjs`.
+
+### Vercel production
+
+Import this repository into Vercel and deploy with the included `vercel.json`.
+Use Node.js 22 or newer and install dependencies with pnpm. The build generates
+the static creator and API runtime. Share links on Vercel contain the sanitized
+card snapshot in the URL, so they work without a database. Anyone with the link
+can read that snapshot. Private browser drafts remain on the device.
+
+To deploy manually with the Vercel Build Output API, run
+`npm run build:vercel` followed by `vercel deploy --prebuilt --prod`.
+The existing public X leaderboard remains the destination for connected scores.
+Visitor counting and the private visitor screen require a database and are
+disabled on the stateless Vercel deployment.
