@@ -10,4 +10,4 @@ const index=out+'/static/index.html'
 await fs.writeFile(index,(await fs.readFile(index,'utf8')).replace('<head>','<head><script>globalThis.SOCIALWORTH_STATELESS=true</script>'))
 await build({entryPoints:['scripts/vercel-handler.mjs'],bundle:true,platform:'node',target:'node22',format:'cjs',outfile:out+'/functions/api.func/index.js',external:['canvas']})
 await fs.writeFile(out+'/functions/api.func/.vc-config.json',JSON.stringify({runtime:'nodejs22.x',handler:'index.js',launcherType:'Nodejs'}))
-await fs.writeFile(out+'/config.json',JSON.stringify({version:3,routes:[{handle:'filesystem'},{src:'/api/.*',dest:'/api'},{src:'/mcp',dest:'/api'}]}))
+await fs.writeFile(out+'/config.json',JSON.stringify({version:3,routes:[{handle:'filesystem'},{src:'/api/.*',dest:'/api'},{src:'/mcp',dest:'/api'},{src:'/visitor-console',dest:'/api/visitor-console'}]}))

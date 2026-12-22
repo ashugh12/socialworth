@@ -1,3 +1,4 @@
+import {handleVisitors} from './visitor-console.mjs'
 import worker,{cleanSnapshot} from '../dist-creator/server/index.js'
 
 const reply=(res,status,value)=>{
@@ -12,7 +13,7 @@ export default async function handler(req,res){
   const url=new URL(req.url,origin)
   if(url.pathname==='/api/mcp')url.pathname='/mcp'
   const path=url.pathname
-  if(path==='/api/pulse')return reply(res,200,{ok:true})
+  if(await handleVisitors(req,res,path))return
   if(path==='/api/cards'&&req.method==='POST'){
    if(req.headers.origin!==origin)return reply(res,403,{})
    let raw=''
@@ -26,7 +27,6 @@ export default async function handler(req,res){
    if(!/^s[A-Za-z0-9_-]{10,16000}$/.test(id))return reply(res,404,{})
    return reply(res,200,cleanSnapshot(JSON.parse(Buffer.from(id.slice(1),'base64url').toString())))
   }
-  if(path==='/visitor-console'||path.startsWith('/visitor-console/'))return reply(res,404,{})
   const headers=new Headers()
   for(const [key,value] of Object.entries(req.headers))if(value!=null)headers.set(key,Array.isArray(value)?value.join(','):value)
   let body

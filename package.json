@@ -13,6 +13,7 @@
     "@dicebear/bottts": "9.4.3",
     "@dicebear/core": "9.4.3",
     "@dicebear/pixel-art": "9.4.3",
+    "@vercel/blob": "^3.0.1",
     "linkedom": "0.18.12"
   },
   "devDependencies": {

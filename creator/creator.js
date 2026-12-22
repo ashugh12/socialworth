@@ -983,10 +983,11 @@ function pulse(){
  try{
  let browser=localStorage.getItem('sw-visitor')
  if(!browser){browser=crypto.randomUUID().replaceAll('-','');localStorage.setItem('sw-visitor',browser)}
- fetch('/api/pulse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser})}).catch(()=>{})
+ if(globalThis.SOCIALWORTH_STATELESS&&localStorage.getItem('sw-visitor-registered')===browser)return
+ fetch('/api/pulse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser})}).then(r=>{if(r.ok&&globalThis.SOCIALWORTH_STATELESS)localStorage.setItem('sw-visitor-registered',browser)}).catch(()=>{})
  }catch{}
 }
-if(!globalThis.SOCIALWORTH_STATELESS){pulse();setInterval(pulse,45000);document.addEventListener('visibilitychange',pulse)}
+pulse();if(!globalThis.SOCIALWORTH_STATELESS)setInterval(pulse,45000);document.addEventListener('visibilitychange',pulse)
 
 const galleryPeople=[
  ['LinkedIn','Justin Welsh','https://www.linkedin.com/in/justinwelsh','Turn one problem you solved into a short lesson.',44],
