@@ -142,7 +142,7 @@ To deploy manually with the Vercel Build Output API, run
 `npm run build:vercel` followed by `vercel deploy --prebuilt --prod`.
 The existing public X leaderboard remains the destination for connected scores.
 Private visitor counts use the connected private Vercel Blob store. Open
-`/my-analytics` (the previous `/visitor-console` also works) and sign in with the production `VISITOR_CONSOLE_SECRET`.
+`/my-analytics` (the previous `/visitor-console` also works) using the private access link. Run `node scripts/create-analytics-link.mjs` locally with the production secret in `.env.visitor-password` to create the protected local access file. Keep this file private. The link signs the browser in for 30 days. Rotate `VISITOR_CONSOLE_SECRET` and regenerate the link to revoke access.
 The console shows distinct browsers and new browsers today in UTC. A random
 browser ID is hashed before storage. No profile details or IP addresses are
 stored by the counter. The counter is subject to Vercel Blob usage limits.

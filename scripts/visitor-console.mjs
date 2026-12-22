@@ -1,10 +1,11 @@
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto'
 import {put,list} from '@vercel/blob'
 
-const ttl=12*60*60
+const ttl=30*24*60*60
 const cookieName='sw_owner'
 const digest=value=>createHash('sha256').update(value).digest()
 const equal=(a,b)=>timingSafeEqual(digest(a),digest(b))
+export const makeAccessKey=secret=>createHmac('sha256',secret).update('socialworth-private-access-v1').digest('base64url')
 const sign=value=>createHmac('sha256',process.env.VISITOR_CONSOLE_SECRET).update('socialworth-console:'+value).digest('base64url')
 export function sessionToken(now=Date.now()){
  const value=Math.floor(now/1000+ttl)+'.'+randomBytes(16).toString('hex')
@@ -38,7 +39,20 @@ async function body(req){
 }
 const base=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My analytics · Socialworth</title>
 <style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#09090c;color:#f7f6fa;font:16px system-ui;text-align:center}main{width:min(900px,95vw);padding:30px}header{font-weight:700;color:#c6b2ff;letter-spacing:.08em}h1{font-size:clamp(24px,4vw,48px);font-weight:500;letter-spacing:-.04em}strong{display:block;font-size:clamp(70px,21vw,250px);letter-spacing:-.08em;line-height:1.2;font-variant-numeric:tabular-nums}p,small{color:#bdbac7}input,button{font:inherit;border:1px solid #45434e;border-radius:12px;padding:12px 18px;background:#19191f;color:white}button{cursor:pointer}form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}footer{margin-top:24px}.eyebrow{color:#b9a1ff;font-size:12px;letter-spacing:.12em;text-transform:uppercase}#trend{margin:28px auto 0;max-width:580px;text-align:left}#trend h2{font-size:16px;font-weight:600;color:#c8c1d5}.bars{display:flex;align-items:end;gap:10px;height:120px}.day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:5px;height:100%;min-width:0}.bar{width:100%;max-width:54px;background:linear-gradient(#c5aaff,#6748b4);border-radius:7px 7px 2px 2px;min-height:2px}.day small{font-size:12px}.day span{font-size:13px;color:#e2d8ff}footer{display:flex;justify-content:center;align-items:center;gap:10px}</style><main><header>SOCIALWORTH</header>`
-const login=error=>base+`<p class="eyebrow">Personal workspace</p><h1>My analytics</h1><p>Sign in to view your private visitor dashboard.</p><form method="post" action="/api/visitor-login"><input type="password" name="password" required autocomplete="current-password" aria-label="Console password" placeholder="Console password"><button>Sign in</button></form>${error?'<p>Incorrect password.</p>':''}</main></html>`
+const login=()=>base+`<p class="eyebrow">Personal workspace</p><h1>My analytics</h1><p id="accessStatus">Open your private access link to sign in.</p></main>
+<script>
+(async()=>{
+ const params=new URLSearchParams(location.hash.slice(1)),access=params.get('access')
+ if(!access)return
+ history.replaceState(null,'','/my-analytics')
+ const status=document.querySelector('#accessStatus');status.textContent='Opening your workspace…'
+ try{
+  const response=await fetch('/api/visitor-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access})})
+  if(!response.ok)throw Error()
+  location.replace('/my-analytics')
+ }catch{status.textContent='This access link is invalid or expired. Open your current private link.'}
+})()
+</script></html>`
 const dashboard=base+`<p class="eyebrow">Personal workspace</p><h1>Unique visitors</h1><strong id="total">—</strong><p id="today">Loading…</p><small id="updated">Distinct browsers</small><section id="trend" aria-label="New browsers over seven days"><h2>Last 7 days</h2><div class="bars" id="bars"></div></section><footer><button id="full">Full screen</button> <form style="display:inline" method="post" action="/api/visitor-logout"><button>Sign out</button></form></footer></main>
 <script>
 async function refresh(){try{const r=await fetch('/api/visitor-stats',{cache:'no-store'});if(r.status===401){location.href='/my-analytics';return}if(!r.ok)throw Error();const d=await r.json();document.querySelector('#total').textContent=d.total.toLocaleString();document.querySelector('#today').textContent=d.today.toLocaleString()+' new today';document.querySelector('#updated').textContent='Distinct browsers · UTC · Updated '+new Date().toLocaleTimeString();const bars=document.querySelector('#bars'),peak=Math.max(1,...d.daily.map(x=>x.count));bars.replaceChildren(...d.daily.map(x=>{const day=document.createElement('div'),value=document.createElement('span'),bar=document.createElement('div'),label=document.createElement('small');day.className='day';bar.className='bar';bar.style.height=Math.max(2,72*x.count/peak)+'px';value.textContent=x.count;label.textContent=x.date.slice(5);day.title=x.date+': '+x.count+' new browsers';day.append(value,bar,label);return day}))}catch{document.querySelector('#today').textContent='Unable to refresh. Retrying…'}}
@@ -61,7 +75,7 @@ export async function visitorStats(){
  const data={total,today,daily};cached={at:Date.now(),data};return data
 }
 export async function handleVisitors(req,res,path){
- if(!['/api/pulse','/visitor-console','/my-analytics','/api/my-analytics','/api/visitor-console','/api/visitor-login','/api/visitor-logout','/api/visitor-stats'].includes(path))return false
+ if(!['/api/pulse','/visitor-console','/my-analytics','/api/my-analytics','/api/visitor-console','/api/visitor-access','/api/visitor-logout','/api/visitor-stats'].includes(path))return false
  headers(res)
  const origin='https://'+req.headers.host
  const same=()=>req.headers.origin===origin
@@ -75,12 +89,13 @@ export async function handleVisitors(req,res,path){
   cached=null;json(res,200,{ok:true});return true
  }
  if(!process.env.VISITOR_CONSOLE_SECRET){json(res,503,{});return true}
- if(path==='/api/visitor-login'||path==='/api/visitor-logout'){
+ if(path==='/api/visitor-access'||path==='/api/visitor-logout'){
   if(req.method!=='POST'||!same()){json(res,403,{});return true}
   if(path.endsWith('logout')){res.setHeader('Set-Cookie',cookie('',0));redirect(res);return true}
-  const password=new URLSearchParams(await body(req)).get('password')||''
-  if(!equal(password,process.env.VISITOR_CONSOLE_SECRET)){res.statusCode=401;res.setHeader('Content-Type','text/html;charset=utf-8');res.end(login(true));return true}
-  res.setHeader('Set-Cookie',cookie(sessionToken(),ttl));redirect(res);return true
+  if(!req.headers['content-type']?.startsWith('application/json')){json(res,400,{});return true}
+  let access;try{access=JSON.parse(await body(req)).access}catch{json(res,400,{});return true}
+  if(typeof access!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(access)||!equal(access,makeAccessKey(process.env.VISITOR_CONSOLE_SECRET))){json(res,401,{});return true}
+  res.setHeader('Set-Cookie',cookie(sessionToken(),ttl));json(res,200,{ok:true});return true
  }
  if(req.method!=='GET'){json(res,405,{});return true}
  if(path==='/api/visitor-stats'){
@@ -88,5 +103,5 @@ export async function handleVisitors(req,res,path){
   json(res,200,await visitorStats());return true
  }
  res.setHeader('Content-Type','text/html;charset=utf-8')
- res.end(authenticated(req)?dashboard:login(false));return true
+ res.end(authenticated(req)?dashboard:login());return true
 }
