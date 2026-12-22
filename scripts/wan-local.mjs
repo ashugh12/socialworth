@@ -5,6 +5,7 @@ import {createReadStream,createWriteStream,existsSync,statSync} from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {collectX,connectorStatus,freefallProbe} from './agent-connectors.mjs'
 
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')
 const client=path.join(project,'dist-creator','client')
@@ -23,6 +24,16 @@ const jobs=new Map()
 const capture=process.env.SOCIALWORTH_X_SNAPSHOT?JSON.parse(await fs.readFile(process.env.SOCIALWORTH_X_SNAPSHOT,'utf8')):null
 function capturedProfile(value){
  try{const url=new URL(value);return capture&&url.protocol==='https:'&&['x.com','twitter.com'].includes(url.hostname)&&url.pathname.replace(/\/$/,'').toLowerCase()==='/'+capture.card.id.toLowerCase()}catch{return false}
+}
+async function localProfile(profile){
+ if(capturedProfile(profile.u))return capture.card
+ if(profile.n==='X'){
+  const evidence=await collectX(profile.u)
+  if(evidence){if(process.env.FREEFALL_SCOPED_BROWSER==='1')evidence.card.visualVerification=await freefallProbe(profile.id);return evidence.card}
+ }
+ const response=await fetch(upstream+'/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:profile.u}),signal:AbortSignal.timeout(50000)})
+ if(!response.ok)throw Error('Public profile unavailable')
+ return response.json()
 }
 await fs.mkdir(output,{recursive:true})
 const files=['mlx_dit.json','mlx_dit.safetensors','text_encoder/model-00001-of-00003.safetensors','text_encoder/model-00002-of-00003.safetensors','text_encoder/model-00003-of-00003.safetensors','vae/diffusion_pytorch_model.safetensors']
@@ -90,6 +101,16 @@ const server=http.createServer(async(req,res)=>{
   // Loopback only. Reject cross-origin requests and DNS rebinding to protect the local GPU.
   if(req.headers.host!==`${hostname}:${port}`||req.headers.origin&&req.headers.origin!==`http://${hostname}:${port}`){json(res,403,{error:'Local origin required'});return}
   const url=new URL(req.url,`http://${hostname}:${port}`),route=url.pathname
+  if(route==='/api/agent/connectors'&&req.method==='GET'){json(res,200,await connectorStatus());return}
+  if((route==='/mcp'||route==='/api/agent/analyze')&&req.method==='POST'){
+   let body='';for await(const chunk of req){body+=chunk;if(body.length>16000){json(res,413,{error:'Request too large'});return}}
+   const {handleMcp,analyzeLinks}=await import('../dist-creator/server/index.js')
+   if(route==='/mcp'){
+    const result=await handleMcp(new Request(url,{method:'POST',headers:{'Content-Type':'application/json'},body}),localProfile)
+    res.writeHead(result.status,Object.fromEntries(result.headers));res.end(await result.text());return
+   }
+   json(res,200,await analyzeLinks(JSON.parse(body).urls,url.origin,localProfile));return
+  }
   if(route==='/api/wan/status'&&req.method==='GET'){json(res,200,{ready:modelReady()||demo||browserDemo,model:'Wan2.2 TI2V 5B',backend:modelReady()?'local':browserDemo?'community':demo?'public-demo':'unavailable'});return}
   if(route==='/api/wan/jobs'&&req.method==='POST'){
    let body='';for await(const chunk of req){body+=chunk;if(body.length>4096){json(res,413,{error:'Prompt too long'});return}}
@@ -116,6 +137,8 @@ const server=http.createServer(async(req,res)=>{
    let body; if(req.method==='POST'){let text='';for await(const chunk of req){text+=chunk;if(text.length>10000){json(res,413,{error:'Request too large'});return}}body=text}
    if(route==='/api/card'&&req.method==='POST'&&capturedProfile(JSON.parse(body).url)){json(res,200,capture.card);return}
    if(route==='/api/social-film'&&req.method==='GET'&&capturedProfile(url.searchParams.get('url'))){json(res,200,capture.film);return}
+   if(route==='/api/card'&&req.method==='POST'&&process.env.AGENT_REACH_BIN){const evidence=await collectX(JSON.parse(body).url).catch(()=>null);if(evidence){if(process.env.FREEFALL_SCOPED_BROWSER==='1')evidence.card.visualVerification=await freefallProbe(evidence.card.id);json(res,200,evidence.card);return}}
+   if(route==='/api/social-film'&&req.method==='GET'&&process.env.AGENT_REACH_BIN){const evidence=await collectX(url.searchParams.get('url')).catch(()=>null);if(evidence){json(res,200,evidence.film);return}}
    const response=await fetch(upstream+route+url.search,{method:req.method,body,headers:{'Content-Type':req.headers['content-type']||'application/json',origin:upstream},signal:AbortSignal.timeout(60000)})
    res.writeHead(response.status,{'Content-Type':response.headers.get('content-type')||'application/json'})
    res.end(Buffer.from(await response.arrayBuffer()));return

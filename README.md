@@ -56,6 +56,14 @@ SOCIALWORTH_X_SNAPSHOT="$PWD/snapshot.json" node scripts/wan-local.mjs
 
 The adapter filters the captured timeline to authored posts within seven days, excludes reposted content, deduplicates status IDs and applies the existing Socialworth model using observed engagement. The local video displays a public post and the date-stamped aggregate. Views are public per-post counts. The local snapshot stays in the local renderer; the public site does not access your signed-in browser. Increase the capture limit if the oldest returned timestamp is still within the seven-day window.
 
+### X-first agent and MCP
+
+The public creator automatically analyses an X profile link or `@handle`, shows observed activity, interaction-to-view rate, average views and a link to the highest-viewed captured post when available. The X monitor displays the captured evidence and an official public timeline widget, and rechecks public evidence while the panel is open. Creator Analytics opens on X in the visitor's own session.
+
+The creator exposes `POST /mcp`, with `analyze_x_profile`, `analyze_socialworth` and `get_public_profile_activity`. The public MCP tools use public connectors and explicitly report missing metrics. No MCP tool accepts a private X session. A matching `POST /api/agent/analyze` endpoint accepts a `urls` array. The tool returns a link that pre-fills the creator.
+
+For a trusted local agent, build with `node scripts/build-worker.mjs --creator --local-metrics`, then run `AGENT_REACH_BIN=/path/to/agent-reach FREEFALL_BIN=/path/to/freefall node scripts/wan-local.mjs`. This loopback-only worker collects the verified timeline using the operator's existing dedicated Agent Reach browser and exposes the same MCP tools. The `/api/agent/connectors` status endpoint probes Freefall's MCP tool inventory. Set `FREEFALL_SCOPED_BROWSER=1` only after configuring Freefall's scoped browser capture and granting the required screen permission; the agent can then request a read-only profile-identity decision. Freefall screen capture and live Linux hosting require separate setup and have not been validated on the public service.
+
 ### Public links and private analytics
 
 Bind a separate D1 database as DB and apply creator/0000_cards.sql once. Run `node scripts/test-creator.mjs` after the creator build to check card sharing and analytics authorization. The gallery contains 125 distinct character illustrations with original settings, including sports, technology, fantasy, nature and cinematic portraits. Prompt matching selects relevant artwork with locally rendered atmosphere and motion. The DiceBear generator creates original seeded adventurer, robot and pixel-art characters on the device. See creator/credits.txt for licenses and attribution. Live screenshots send the selected public profile URLs to Thum.io. Encouragement overlays are original messages.

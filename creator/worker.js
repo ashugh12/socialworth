@@ -1,3 +1,4 @@
+import {portfolioInsights} from './creator/agent-insights.js'
 const DAY=86400000, RETRY=6*3600000
 const supported=['X','GitHub','GitLab','Bluesky','Mastodon','DEV Community','LinkedIn','YouTube','Threads','Reddit','Instagram','TikTok']
 function publicProfile(raw){
@@ -39,11 +40,50 @@ async function measure(profile){
   scope=page.xRows?.length?'Visible activity':'Audience only'
  }
  const sample=xSample(info)
- const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,repositoryStars:info.track?.stars??null}
+ const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,repositoryStars:info.track?.stars??null,activeProjects:info.track?.active??null,windowDays:sample?7:null,activeDays:sample?new Set(info.xRows.map(row=>new Date(row.at).toISOString().slice(0,10))).size:null,coverage:sample?'Visible public sample':null,source:film?.source||scope,observed:Date.now()}
  return {worth:rankMetric(info),scope,summary,film}
 }
 function json(value,status=200){
  return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}})
+}
+
+async function analyzeProfile(profile){
+ const account={id:profile.id,n:profile.n,u:profile.u}
+ const [result,calendar]=await Promise.allSettled([measure(profile),profile.n==='GitHub'?techCalendar(profile.id):Promise.resolve(null)])
+ const data=result.status==='fulfilled'?{...account,...result.value}:{...account,worth:null,scope:'Profile only',summary:{}}
+ if(calendar.status==='fulfilled'&&calendar.value?.days?.length){
+  const recent=calendar.value.days.slice(-7)
+  data.summary={...data.summary,contributions7d:recent.every(d=>Number.isInteger(d.count))?recent.reduce((sum,d)=>sum+d.count,0):null,activeDays7d:recent.filter(d=>d.level>0).length,source:'GitHub public calendar and API'}
+ }
+ return data
+}
+async function analyzeLinks(urls,origin,collector=analyzeProfile){
+ if(!Array.isArray(urls)||urls.length<1||urls.length>12)throw Error('Provide 1–12 public profile links.')
+ const profiles=[...new Map(urls.map(url=>{const p=publicProfile(url);return [p.key,p]})).values()]
+ const accounts=[]
+ for(let offset=0;offset<profiles.length;offset+=3)accounts.push(...await Promise.all(profiles.slice(offset,offset+3).map(collector)))
+ return {accounts,analysis:portfolioInsights(accounts),creatorUrl:origin+'/?profiles='+encodeURIComponent(accounts.map(a=>a.u).join(' '))}
+}
+const profileInput={type:'object',properties:{url:{type:'string'}},required:['url'],additionalProperties:false}
+const mcpTools=[{name:'analyze_x_profile',description:'Analyze an X profile, recent observed public posts, views, replies, reposts, likes, strongest post and estimated monthly sponsorship value. Returns a shareable creator link. Missing observations are explicit.',inputSchema:profileInput,annotations:{readOnlyHint:true,openWorldHint:true}}, {name:'analyze_socialworth',description:'Analyze public profile links and return estimated monthly sponsorship value, grounded insights and a link to the worth card creator.',inputSchema:{type:'object',properties:{urls:{type:'array',items:{type:'string'},minItems:1,maxItems:12}},required:['urls'],additionalProperties:false},annotations:{readOnlyHint:true,openWorldHint:true}}, {name:'get_public_profile_activity',description:'Read one public profile and its visible evidence.',inputSchema:profileInput,annotations:{readOnlyHint:true,openWorldHint:true}}]
+async function handleMcp(request,collector=analyzeProfile){
+ if(request.method!=='POST')return json({error:'Use POST'},405)
+ let body;try{body=await request.json()}catch{return json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},400)}
+ const id=body?.id??null,reply=result=>json({jsonrpc:'2.0',id,result}),error=(code,message)=>json({jsonrpc:'2.0',id,error:{code,message}})
+ if(body?.jsonrpc!=='2.0'||typeof body.method!=='string')return error(-32600,'Invalid request')
+ if(body.method==='server/discover')return reply({supportedVersions:['2026-07-28'],capabilities:{tools:{}}})
+ if(body.method==='initialize')return reply({protocolVersion:body.params?.protocolVersion||'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'Socialworth',version:'1.0.0'}})
+ if(body.method.startsWith('notifications/'))return new Response(null,{status:202})
+ if(body.method==='ping')return reply({})
+ if(body.method==='tools/list')return reply({tools:mcpTools})
+ if(body.method!=='tools/call')return error(-32601,'Method not found')
+ try{
+  const name=body.params?.name,args=body.params?.arguments||{},origin=new URL(request.url).origin
+  if(!mcpTools.some(t=>t.name===name))return error(-32602,'Unknown tool')
+  if(name==='analyze_x_profile'&&publicProfile(args.url).n!=='X')throw Error('Use a public X profile URL.')
+  const result=await analyzeLinks(name==='analyze_socialworth'?args.urls:[args.url],origin,collector)
+  return reply({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result})
+ }catch(e){return reply({isError:true,content:[{type:'text',text:e.message||'Public activity unavailable'}]})}
 }
 
 const privatePath='/visitor-console'
@@ -428,6 +468,11 @@ async function socialFilmImage(request){
 export default {
  async fetch(request,env){
   const path=new URL(request.url).pathname
+  if(path==='/mcp')return handleMcp(request)
+  if(path==='/api/agent/analyze'){
+   if(request.method!=='POST')return json({},405)
+   try{return json(await analyzeLinks((await request.json()).urls,new URL(request.url).origin))}catch(e){return json({error:e.message||'Profile unavailable'},400)}
+  }
   if(path==='/api/wan/status')return request.method==='GET'?json({ready:true,backend:'community',model:'FastWan 2.2 TI2V 5B'}):json({},405)
   if(path==='/api/social-film'||path==='/api/social-film-image'){
    if(request.method!=='GET')return json({},405)
@@ -444,8 +489,6 @@ export default {
   let p
   try{p=publicProfile((await request.json()).url)}
   catch{return json({error:'Paste a supported profile link, without a post or project path.'},400)}
-  const account={id:p.id,n:p.n,u:p.u}
-  try{return json({...account,...await measure(p)})}
-  catch{return json({...account,worth:null,scope:'Profile only'})}
+  return json(await analyzeProfile(p))
  }
 }

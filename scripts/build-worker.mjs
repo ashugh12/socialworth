@@ -17,13 +17,13 @@ const sources=[
  xpublic,
  socialpublic,
  await fs.readFile(path.join(root,cards?'creator/worker.js':'server/ranking.js'),'utf8')
-].join('\n')+(cards&&process.argv.includes('--local-metrics')?'\nexport {rankMetric,xSample,filmItems};':'')
+].join('\n')+(cards&&process.argv.includes('--local-metrics')?'\nexport {rankMetric,xSample,filmItems,analyzeLinks,handleMcp,analyzeProfile};':'')
 await fs.mkdir(dest+'/server',{recursive:true})
 await fs.mkdir(dest+'/client',{recursive:true})
 if(cards){
  const files='brand/mark.svg inter.woff2 font-license.txt fonts icons LICENSE.md higgsfield.mjs HIGGSFIELD-LICENSE.txt ocr word2vec-license.txt'.split(' ')
  for(const f of files)await fs.cp('web/'+f,dest+'/client/'+f,{recursive:true})
- for(const f of ['artwork.js','tech-film.js','tech-public.js','social-film.js','wan-film.js','credits.txt','ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
+ for(const f of ['artwork.js','tech-film.js','tech-public.js','social-film.js','wan-film.js','agent-insights.js','credits.txt','ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
 }else await fs.cp('web',dest+'/client',{recursive:true})
 await build({stdin:{contents:sources,resolveDir:root,sourcefile:'ranking-entry.js'},bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:dest+'/server/index.js',external:['canvas'],minify:false,define:{'process.env.NODE_ENV':'"production"'}})
 

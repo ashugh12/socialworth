@@ -4,6 +4,7 @@ import {compose,atmosphere,world} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
 import {originalAvatar} from './generator.js'
 import {wanAvailable,animateInspiration,coverMotion,releaseMotion} from './wan-film.js'
+import {portfolioWorth,portfolioInsights,profileInsight} from './agent-insights.js'
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
 let sessionSeed=crypto.getRandomValues(new Uint32Array(1))[0]
 let seed=0,variation=0,speed=1
@@ -355,7 +356,7 @@ async function screenshot(m){
  if(Number.isFinite(value)){
  m.worth=value;m.scope=x.xRows.length?'Visible X posts':'Audience only'
  const sample=xSample(x)
- m.summary={posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null}
+ m.summary={audience:x.a??null,posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null,windowDays:sample?7:null,activeDays:sample?new Set(x.xRows.map(row=>new Date(row.at).toISOString().slice(0,10))).size:null,coverage:sample?'Visible screenshot sample':null,source:'Public screenshot OCR',observed:Date.now()}
  const row=page.xRows?.find(r=>r.bounds)
  if(row){
   try{
@@ -370,9 +371,8 @@ async function screenshot(m){
 }
 function refresh(){
  const values=accounts.map(a=>a.worth).filter(Number.isFinite).sort((a,b)=>b-a)
- const high=values[0],rest=values.slice(1).reduce((v,a)=>v+a,0)
- model=accounts.length?{id:accounts[0].id,worth:high==null?null:Math.round((high+Math.min(.5*high,.25*rest))*100)/100}:{id:'midnight',worth:1280,scope:'Sample'}
- link.placeholder=accounts.length?'Paste another profile link':'Paste one or more profile links'
+ model=accounts.length?{id:accounts[0].id,worth:portfolioWorth(accounts)}:{id:'midnight',worth:1280,scope:'Sample'}
+ link.placeholder=accounts.length?'Add another profile':'Paste an X link or @username'
  $('#accounts').replaceChildren(...accounts.map(a=>{
  const li=document.createElement('li'),url=document.createElement('a'),img=document.createElement('img'),copy=document.createElement('span'),name=document.createElement('strong'),handle=document.createElement('span'),value=document.createElement('span'),remove=document.createElement('button')
  url.href=a.u;url.target='_blank';url.rel='noopener noreferrer'
@@ -385,8 +385,72 @@ function refresh(){
  }))
  $('#summary').hidden=!accounts.length
  $('#summary').textContent=accounts.length+' '+(accounts.length===1?'profile':'profiles')+(values.length?' · '+money(model.worth)+' estimated monthly':' · Metrics unavailable')+(accounts.some(a=>a.scope==='Audience only')?' · *Audience only':'')
+ showInsights()
  back=false;updateFlip();direct()
 }
+function showInsights(){
+ const panel=$('#agentInsights'),result=portfolioInsights(accounts)
+ panel.hidden=!accounts.length
+ $('#insightCoverage').textContent=result.priced+' of '+result.total+' profiles priced'+(result.strongest?' · '+result.strongest+' leads':'')
+ $('#insightList').replaceChildren(...result.profiles.map(profile=>{
+  const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),metrics=document.createElement('div'),action=document.createElement('p'),source=document.createElement('small')
+  title.textContent=profile.platform+' · @'+profile.handle;desc.textContent=profile.detail;metrics.className='insightMetrics';action.className='insightAction';action.textContent=profile.action
+  for(const fact of profile.facts.slice(0,6)){
+   const box=document.createElement('span'),value=document.createElement('strong'),name=document.createElement('small');value.textContent=fact.value.toLocaleString('en-US');name.textContent=fact.label;box.append(value,name);metrics.append(box)
+  }
+  card.append(title,desc,metrics)
+  if(profile.analysis.length){const derived=document.createElement('p');derived.className='insightDerived';derived.textContent=profile.analysis.join(' · ');card.append(derived)}
+  if(profile.topPost){const post=document.createElement('a');post.className='insightPost';post.href=profile.topPost.url;post.target='_blank';post.rel='noopener noreferrer';post.textContent='Top captured post · '+profile.topPost.views.toLocaleString('en-US')+' views';card.append(post)}
+  source.className='insightSource';source.textContent=[profile.source,profile.coverage].filter(Boolean).join(' · ')
+  card.append(action,source);return card
+ }))
+ $('#monitorX').hidden=!accounts.some(a=>a.n==='X')
+}
+let monitored,timelineScript,monitorTimer,monitorBusy=false
+function monitorEvidence(){
+ if(!monitored)return
+ const info=profileInsight(monitored)
+ $('#monitorEvidence').textContent=info.detail+' · '+info.source
+ $('#monitorTimestamp').textContent=Number.isFinite(monitored.summary?.observed)?'Captured '+new Date(monitored.summary.observed).toLocaleString():'Awaiting measurable public activity'
+ const target=$('#monitorMetrics');target.replaceChildren(...info.facts.map(f=>{
+  const box=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small');strong.textContent=f.value.toLocaleString('en-US');small.textContent=f.label;box.append(strong,small);return box
+ }))
+ const posts=(monitored.film?.posts||[]).filter(p=>/^https:\/\/x\.com\/[a-z0-9_]+\/status\/\d+$/i.test(p.url||'')).slice(0,3)
+ $('#monitorPosts').replaceChildren(...posts.map(post=>{
+  const row=document.createElement('a'),detail=document.createElement('small');row.href=post.url;row.target='_blank';row.rel='noopener noreferrer';row.textContent=(post.text||'View public post').replace(/https?:\/\/\S+/g,'').trim().slice(0,150)||'View public post'
+  detail.textContent=[Number.isFinite(post.at)?new Date(post.at).toISOString().slice(0,10):null,Number.isFinite(post.views)?post.views.toLocaleString('en-US')+' views':null].filter(Boolean).join(' · ');row.append(detail);return row
+ }))
+}
+async function refreshMonitor(){
+ if(!monitored||monitorBusy)return
+ monitorBusy=true;$('#monitorTimestamp').textContent='Checking public activity…'
+ try{
+  const updated=await lookup(monitored.u)
+  if(!monitored||updated.u.toLowerCase()!==monitored.u.toLowerCase())return
+  if(updated.worth!=null||monitored.worth==null){Object.assign(monitored,updated);refresh()}
+  else{$('#monitorTimestamp').textContent='Refresh unavailable · showing previous capture';return}
+  monitorEvidence()
+ }catch{$('#monitorTimestamp').textContent='Public refresh unavailable. Open X to view activity.'}
+ finally{monitorBusy=false}
+}
+$('#monitorX').onclick=async()=>{
+ monitored=accounts.find(a=>a.n==='X');if(!monitored)return
+ const dialog=$('#xMonitor'),frame=$('#xTimeline'),profile=monitored
+ $('#monitorHandle').textContent='@'+profile.id;$('#openX').href=profile.u
+ frame.replaceChildren();monitorEvidence();dialog.showModal()
+ clearInterval(monitorTimer);monitorTimer=setInterval(refreshMonitor,120000)
+ try{
+  timelineScript??=load('https://platform.twitter.com/widgets.js').catch(error=>{timelineScript=null;throw error})
+  await timelineScript
+  if(monitored===profile&&dialog.open&&window.twttr?.widgets){
+   const widget=await window.twttr.widgets.createTimeline({sourceType:'profile',screenName:profile.id},frame,{height:340,theme:'dark',chrome:'noheader nofooter'})
+   if(!widget)throw Error()
+  }else if(dialog.open)throw Error('Timeline unavailable')
+ }catch{if(dialog.open)frame.textContent='The X timeline is unavailable here. Open X to view posts.'}
+}
+$('#refreshMonitor').onclick=refreshMonitor
+$('#closeMonitor').onclick=()=>$('#xMonitor').close()
+$('#xMonitor').onclose=()=>{clearInterval(monitorTimer);monitored=null;$('#xTimeline').replaceChildren()}
 let busy=false,auto
 const msg=$('#message'),link=$('#link')
 link.onpaste=e=>{
@@ -397,10 +461,10 @@ link.onpaste=e=>{
 }
 link.oninput=e=>{
  clearTimeout(auto)
- if(!busy&&/^[^ ]+\.[a-z]+\/[^ ]+/i.test(link.value.trim()))auto=setTimeout(()=>{if(!busy)$('#lookup').requestSubmit()},950)
+ if(!busy&&(/^[^ ]+\.[a-z]+\/[^ ]+/i.test(link.value.trim())||/^@[a-z0-9_]{1,15}$/i.test(link.value.trim())))auto=setTimeout(()=>{if(!busy)$('#lookup').requestSubmit()},950)
 }
 async function lookup(raw){
- const url=/^https?:/i.test(raw)?raw:'https://'+raw
+ const url=/^@[a-z0-9_]{1,15}$/i.test(raw)?'https://x.com/'+raw.slice(1):/^https?:/i.test(raw)?raw:'https://'+raw
  const response=await fetch('/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),signal:AbortSignal.timeout(36000)})
  const next=await response.json()
  if(!next.n||!next.id||!next.u)throw Error()
@@ -420,7 +484,7 @@ $('#lookup').onsubmit=async e=>{
  if(!all.length)return
  const urls=all.slice(0,12)
  busy=true;updateShare();link.readOnly=true;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=true
- msg.textContent='Reading public activity…'
+ msg.textContent='Socialworth agent is checking public activity…'
  let added=0,duplicate=0,errors=0,extra=all.length-urls.length
  try{
  for(let start=0;start<urls.length;start+=3){
@@ -794,4 +858,4 @@ function people(){
 }
 
 
-visualEffects();state();if(guest){showShared()}else{people();suggest();direct();selected=portraitIndex;rail();draw(.48)};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
+visualEffects();state();if(guest){showShared()}else{people();suggest();direct();selected=portraitIndex;rail();draw(.48);const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
