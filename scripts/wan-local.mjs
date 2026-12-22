@@ -18,8 +18,12 @@ const upstream='https://socialworth-cards.dotingferry32.chatgpt.site'
 const hostname='127.0.0.1',port=Number(process.env.WAN_PORT||8789)
 const demo=process.env.WAN_DEMO==='1'
 const browserDemo=process.env.WAN_BROWSER_DEMO==='1'
-const demoOrigin='https://upsampler-wan-2-2-5b-video.hf.space'
+const demoOrigin='https://ashutosh-huggingface-socialworth-wan22.hf.space'
 const jobs=new Map()
+const capture=process.env.SOCIALWORTH_X_SNAPSHOT?JSON.parse(await fs.readFile(process.env.SOCIALWORTH_X_SNAPSHOT,'utf8')):null
+function capturedProfile(value){
+ try{const url=new URL(value);return capture&&url.protocol==='https:'&&['x.com','twitter.com'].includes(url.hostname)&&url.pathname.replace(/\/$/,'').toLowerCase()==='/'+capture.card.id.toLowerCase()}catch{return false}
+}
 await fs.mkdir(output,{recursive:true})
 const files=['mlx_dit.json','mlx_dit.safetensors','text_encoder/model-00001-of-00003.safetensors','text_encoder/model-00002-of-00003.safetensors','text_encoder/model-00003-of-00003.safetensors','vae/diffusion_pytorch_model.safetensors']
 const modelReady=()=>existsSync(python)&&existsSync(runner)&&files.every(file=>existsSync(path.join(model,file)))
@@ -61,7 +65,7 @@ async function renderDemo(job,prompt){
  job.state='running'
  try{
   const endpoint=demoOrigin+'/gradio_api/call/generate_video'
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:[null,prompt,640,352,'blurry, text, watermark, signature, distorted face, flicker',2,0,4,job.seed,false]}),signal:AbortSignal.timeout(30000)})
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:[prompt,job.seed]}),signal:AbortSignal.timeout(30000)})
   if(!response.ok)throw Error('The public demo is currently unavailable')
   const {event_id:id}=await response.json()
   if(!/^[a-f0-9]+$/.test(id))throw Error('Invalid generation response')
@@ -110,6 +114,8 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/pulse'){json(res,200,{ok:true});return}
   if(['/api/card','/api/github-film','/api/social-film','/api/social-film-image'].includes(route)){
    let body; if(req.method==='POST'){let text='';for await(const chunk of req){text+=chunk;if(text.length>10000){json(res,413,{error:'Request too large'});return}}body=text}
+   if(route==='/api/card'&&req.method==='POST'&&capturedProfile(JSON.parse(body).url)){json(res,200,capture.card);return}
+   if(route==='/api/social-film'&&req.method==='GET'&&capturedProfile(url.searchParams.get('url'))){json(res,200,capture.film);return}
    const response=await fetch(upstream+route+url.search,{method:req.method,body,headers:{'Content-Type':req.headers['content-type']||'application/json',origin:upstream},signal:AbortSignal.timeout(60000)})
    res.writeHead(response.status,{'Content-Type':response.headers.get('content-type')||'application/json'})
    res.end(Buffer.from(await response.arrayBuffer()));return

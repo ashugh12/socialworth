@@ -40,7 +40,21 @@ For a no-API-fee Apple Silicon installation, clone [FastVideo](https://github.co
 
 Build the creator (`node scripts/build-worker.mjs --creator`) and run `node scripts/wan-local.mjs`. Open `http://127.0.0.1:8789`. You can set `WAN_RUNTIME` to an absolute directory containing the runtime, environment and weights. The optional `WAN_DEMO=1` setting enables a shared public FastWan demo for evaluation while the local weights are unavailable. The demo can be rate-limited or offline. It receives only a generic cinematic prompt.
 
-The standalone public creator uses the shared [FastWan 2.2 community demo](https://huggingface.co/spaces/Upsampler/wan-2-2-5b-video) directly from the browser, subject to its free GPU limits. If the provider is unavailable, the creator clearly labels its standard motion export. The local worker listens on loopback and uses the public creator's metric endpoints. Its local mode does not publish cards or count visitors. An independently hosted GPU service can provide the same `/api/wan` job routes for larger deployments.
+The standalone public creator uses the project-owned [Socialworth Wan 2.2 Space](https://huggingface.co/spaces/ashutosh-huggingface/socialworth-wan22) directly from the visitor's browser, running on Hugging Face ZeroGPU. The Space does not receive profile data or require the project owner's computer. Anonymous requests share the provider's stricter free GPU quota. If unavailable, the creator clearly labels its standard motion export. The local worker listens on loopback and uses the public creator's metric endpoints. Its local mode does not publish cards or count visitors. An independently hosted GPU service can provide the same `/api/wan` job routes for larger deployments.
+
+### Optional Agent Reach X evidence for local videos
+
+With your own dedicated [Agent Reach](https://github.com/Panniantong/Agent-Reach) browser already signed in to X, capture the public profile and timeline locally:
+
+```sh
+agent-reach twitter profile HANDLE > profile.json
+agent-reach twitter tweets HANDLE --limit 80 > timeline.json
+node scripts/build-worker.mjs --creator --local-metrics
+node scripts/reach-video.mjs profile.json timeline.json snapshot.json
+SOCIALWORTH_X_SNAPSHOT="$PWD/snapshot.json" node scripts/wan-local.mjs
+```
+
+The adapter filters the captured timeline to authored posts within seven days, excludes reposted content, deduplicates status IDs and applies the existing Socialworth model using observed engagement. The local video displays a public post and the date-stamped aggregate. Views are public per-post counts. The local snapshot stays in the local renderer; the public site does not access your signed-in browser. Increase the capture limit if the oldest returned timestamp is still within the seven-day window.
 
 ### Public links and private analytics
 

@@ -53,6 +53,19 @@ export function drawSocialFrame(c,card,stage,local,logo){
  box(c,54,y+18,47,47,13,'#fff')
  if(logo?.naturalWidth)c.drawImage(logo,64,y+28,27,27)
  type(c,account.n+'  /  @'+account.id,116,y+41,27,'#f9f5ff',650,545)
+ if(data.summary?.windowDays===7&&local>.57){
+  type(c,'Last 7 days · observed public activity',56,y+88,22,accent,650,610)
+  const totals=dataItems(account,data,null)
+  totals.forEach(([name,value],i)=>{
+   const column=i%3,row=Math.floor(i/3),x=56+column*202,top=y+125+row*100
+   box(c,x,top,188,86,13,'#222b3a')
+   type(c,value.toLocaleString('en-US'),x+12,top+29,34,accent,700,164,'Display')
+   type(c,name,x+12,top+68,17,'#d5cfea',550,164)
+  })
+  const timestamp=Number.isFinite(data.summary.observed)?new Date(data.summary.observed).toISOString().slice(0,10):''
+  type(c,'Public post views · '+(data.summary.source||'Captured activity')+(timestamp?' · '+timestamp:''),56,y+367,15,'#aaa3b3',500,606)
+  c.restore();return
+ }
  const posts=data.posts||[],comments=data.comments||[]
  // Rotate between the first public post and a verified comment, if both are available.
  const attached=posts[0]?.comment?{text:posts[0].comment,commentAuthor:posts[0].commentAuthor,at:null}:null

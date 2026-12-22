@@ -29,12 +29,13 @@ async function localClip(prompt,signal,onProgress){
  return '/api/wan/jobs/'+encodeURIComponent(job.id)+'/video'
 }
 
-const communityOrigin='https://upsampler-wan-2-2-5b-video.hf.space'
+const communityOrigin='https://ashutosh-huggingface-socialworth-wan22.hf.space'
 async function communityClip(prompt,signal,onProgress){
  const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(240000)])
  const endpoint=communityOrigin+'/gradio_api/call/generate_video'
  onProgress('queued')
- const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify({data:[null,prompt,640,352,'blurry, text, watermark, signature, distorted face, flicker',2,0,4,42,true]}),signal:requestSignal})
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff
+ const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify({data:[prompt,seed]}),signal:requestSignal})
  if(!response.ok)throw Error('Community GPU is unavailable')
  const {event_id:id}=await response.json()
  if(!/^[a-f0-9]+$/.test(id))throw Error('Invalid generation response')

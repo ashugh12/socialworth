@@ -17,7 +17,7 @@ const sources=[
  xpublic,
  socialpublic,
  await fs.readFile(path.join(root,cards?'creator/worker.js':'server/ranking.js'),'utf8')
-].join('\n')
+].join('\n')+(cards&&process.argv.includes('--local-metrics')?'\nexport {rankMetric,xSample,filmItems};':'')
 await fs.mkdir(dest+'/server',{recursive:true})
 await fs.mkdir(dest+'/client',{recursive:true})
 if(cards){

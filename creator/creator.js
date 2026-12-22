@@ -101,7 +101,7 @@ async function screenshotProof(account){
 function beginSocial(account){
  if(!socialTasks.has(account.u)){
   const task=(async()=>{
-   let data={posts:account.film?.posts||[],comments:[],summary:account.summary||{}}
+   let data={posts:account.film?.posts||[],comments:[],summary:account.summary||{},source:account.film?.source}
    const archiveFallback=account.n==='Reddit'?import('./social-recover.js').then(({recoverFilm})=>recoverFilm(account)).catch(()=>null):null
    // Use the public listing if the valuation did not already collect usable evidence.
    if(!data.posts.length||account.n==='Reddit'||account.n==='LinkedIn'||account.n==='Instagram'){
