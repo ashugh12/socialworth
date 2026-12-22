@@ -3,6 +3,7 @@ import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
 import {originalAvatar} from './generator.js'
+import {wanAvailable,animateInspiration,coverMotion,releaseMotion} from './wan-film.js'
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
 let sessionSeed=crypto.getRandomValues(new Uint32Array(1))[0]
 let seed=0,variation=0,speed=1
@@ -165,11 +166,13 @@ function badge(c,n,x,y,size){
  rect(c,x-size/2,y-size/2,size,size,size*.29,'#fff')
  if(img?.naturalWidth)c.drawImage(img,x-size*.31,y-size*.31,size*.62,size*.62)
 }
-function face(c,t,reverse){
+function face(c,t,reverse,motion){
  const items=list(),n=items.length,art=assets[style],portrait=portraits[portraitIndex],accent=artworkVersion===2?'#d6cfed':style?'#91dfff':'#ffb388'
  c.save()
  c.fillStyle='#0b090f';c.fillRect(0,0,720,1280)
- if(artworkVersion===2){
+ if(motion){
+  coverMotion(c,motion,0,0,720,900,reverse?.30:1)
+ }else if(artworkVersion===2){
   c.save()
   world(c,direction,t*.45,0,0)
   const sheet=sheets[portrait.sheet]
@@ -251,7 +254,7 @@ function angleAt(t){
  const ease=x=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,x)))
  return Math.PI*(ease((t-.18)/.18)+ease((t-.67)/.18))
 }
-function scene(c,i,t){
+function scene(c,i,t,motion){
  const angle=angleAt(t),s=Math.sin(angle),cos=Math.cos(angle)
  const a=Math.abs(cos),side=cos<0?-1:1
  const scale=.91-.18*s*s-.045*Math.sin(t*Math.PI*2)**2
@@ -259,6 +262,7 @@ function scene(c,i,t){
  const bg=c.createRadialGradient(360,600,20,360,600,760)
  bg.addColorStop(0,'hsl('+Math.round(direction.h||254)+' 38% 22%)');bg.addColorStop(1,'#050408')
  c.fillStyle=bg;c.fillRect(0,0,720,1280)
+ if(motion)coverMotion(c,motion,0,0,720,1280,.42)
  c.save();c.globalAlpha=.42;atmosphere(c,direction,t,0,0);c.restore()
  if(artworkVersion===2){
   const glow=c.createLinearGradient(0,0,720,1280)
@@ -276,7 +280,7 @@ function scene(c,i,t){
 
  painter.clearRect(0,0,720,1280);painter.save()
  painter.beginPath();painter.roundRect(0,0,720,1280,52);painter.clip()
- face(painter,t,side<0)
+ face(painter,t,side<0,motion)
  const sheen=painter.createLinearGradient(0,0,720,0)
  sheen.addColorStop(0,'#ffffff00');sheen.addColorStop(.5+.44*s,'#ffffff40');sheen.addColorStop(1,'#ffffff00')
  painter.globalAlpha=Math.abs(s);painter.fillStyle=sheen;painter.fillRect(0,0,720,1280)
@@ -447,6 +451,10 @@ async function ensureArt(){
 }
 const dialog=$('#film'),player=$('#player'),hint=$('#hint'),progress=$('#progress')
 let session,videoURL
+const wanReady=wanAvailable().then(ready=>{
+ if(ready){$('#record').textContent='Create cinematic video';$('#record').title=ready.backend==='community'?'Wan 2.2 · free community GPU':'Wan 2.2 · generated motion'}
+ return ready
+})
 function download(file,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
@@ -470,6 +478,7 @@ function beat(audio,dest,seconds){
 }
 function stop(s){
  if(!s)return
+ s.controller?.abort();releaseMotion(s.motion)
  cancelAnimationFrame(s.raf);clearTimeout(s.timer)
  if(s.rec?.state==='recording')s.rec.stop()
  s.stream?.getTracks().forEach(t=>t.stop())
@@ -478,7 +487,7 @@ function stop(s){
 $('#close').onclick=()=>dialog.close()
 dialog.onclose=()=>{const prev=session;session=null;stop(prev);player.replaceChildren();if(videoURL)URL.revokeObjectURL(videoURL);$('#save').onclick=$('#share').onclick=null;restart()}
 $('#record').onclick=async()=>{
- const tech=techAccount(),intro=tech?7:0,seconds=filmSeconds();const s=session={};$('#ready').hidden=true;progress.textContent='Exporting…';hint.textContent='Keep this tab open for '+seconds+' seconds.'
+ const tech=techAccount(),intro=tech?7:0,seconds=filmSeconds();const s=session={controller:new AbortController()};$('#ready').hidden=true;progress.textContent='Preparing film…';hint.textContent='Keep this tab open.'
  const out=document.createElement('canvas');out.width=720;out.height=1280;player.replaceChildren(out)
  dialog.showModal()
  try{
@@ -499,11 +508,21 @@ $('#record').onclick=async()=>{
   if(session!==s)return
   refresh()
  }
+ const wan=await wanReady
+ if(wan){
+  if(session!==s)return
+  progress.textContent='Generating with Wan 2.2…';hint.textContent=wan.backend==='community'?'Free community GPU · only the inspiration prompt is sent.':'Creating original cinematic artwork.'
+  try{s.motion=await animateInspiration(promptBox.value,s.controller.signal,state=>{if(session===s)progress.textContent=state==='queued'?'Wan 2.2 · waiting for GPU':'Wan 2.2 · generating scene'},wan.backend)}
+  catch{if(session!==s)return;s.wanUnavailable=true}
+  if(session!==s){stop(s);return}
+ }
+ hint.textContent=(s.wanUnavailable?'Wan GPU unavailable · standard motion. ':'')+'Keep this tab open for '+seconds+' seconds.'
  const socialCard=document.createElement('canvas')
  socialCard.width=720;socialCard.height=1280
  const socialCtx=socialCard.getContext('2d')
 
- const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
+ const formats=s.dest?['video/webm;codecs=vp8,opus','video/mp4','video/webm']:['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
+ const type=formats.find(t=>MediaRecorder.isTypeSupported(t))
  if(!type)throw Error()
  const rec=s.rec=new MediaRecorder(s.stream,{mimeType:type,videoBitsPerSecond:6000000}),parts=[]
  const result=new Promise((ok,fail)=>{
@@ -520,9 +539,9 @@ $('#record').onclick=async()=>{
   const first=(seconds-intro-socialSpan)/2
   if(socialStages.length&&tCard>=first&&tCard<first+socialSpan){
    const pos=(tCard-first)/5,index=Math.min(socialStages.length-1,Math.floor(pos)),stage=socialStages[index]
-   scene(socialCtx,style,ct,shift,model)
+   scene(socialCtx,style,ct,s.motion)
    drawSocialFrame(g,socialCard,stage,pos-index,logos[iconName(stage.account.n)])
-  }else scene(g,style,ct,shift,model)
+  }else scene(g,style,ct,s.motion)
  }
  }
  render(0)
@@ -541,13 +560,13 @@ $('#record').onclick=async()=>{
  const mime=rec.mimeType.split(';')[0],file=new File(parts,'Socialworth-'+model.id+'-'+(artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+(mime==='video/mp4'?'.mp4':'.webm'),{type:mime})
  const video=document.createElement('video');video.src=videoURL=URL.createObjectURL(file);video.playsInline=video.controls=video.loop=true;video.muted=true
  player.replaceChildren(video);video.play().catch(()=>{})
- progress.textContent='Your video is ready'
+ progress.textContent=s.motion?'Your Wan 2.2 video is ready':'Your video is ready'
  $('#save').onclick=()=>download(file,file.name)
  const share=$('#share');share.hidden=!navigator.canShare?.({files:[file]})
  share.onclick=async()=>{try{await navigator.share({files:[file],title:'My Socialworth card'})}catch(e){if(e.name!=='AbortError')hint.textContent='Download to share from your device.'}}
  $('#ready').hidden=false
- hint.textContent=(s.dest?'Unmute to hear the beat. ':'Silent video. ')+(share.hidden?'Download to share from your device.':'')
- }catch{if(session===s){progress.textContent='Video unavailable';hint.textContent='Try Chrome or Safari, or save an image instead.'}}
+ hint.textContent=(s.wanUnavailable?'Wan GPU unavailable · standard motion. ':'')+(s.dest?'Unmute to hear the beat. ':'Silent video. ')+(share.hidden?'Download to share from your device.':'')
+ }catch{if(session===s){progress.textContent='Video unavailable';hint.textContent='The renderer could not finish. Free GPU access may be busy. Retry or save your card as an image.'}}
  finally{stop(s)}
 }
 let last=0

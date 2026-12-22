@@ -1,5 +1,4 @@
 import lexicon from './lexicon.js'
-import {qrot,quatFromEuler} from './higgsfield.mjs'
 const {sin,cos,PI,abs,pow,round}=Math,TAU=PI*2
 const terms={
  sea:/ocean|beach|sea\b|surf|water|tidal|sailing|boat|ship|lake|river|wave|coral|atlantis|mermaid|aqua|reef/,
@@ -105,10 +104,14 @@ export function sculpture(c,w,t,dx,dy,small=false){
  const material=w.metal?(h===41?-14:22):((h2-h+540)%360)-180
  const x=360+dx*46+sin(phase+clock)*24,y=426+dy*32+sin(clock)*17
  const radius=(small?89:(bloom?138:gem?164:172)+rand(3)*23)*(1+.17*Math.exp(-t*15))
- const q=quatFromEuler([12*sin(clock)+dy*32,(heart?21*sin(clock):t*240)+dx*37,14*cos(phase+clock)])
+ const [rx,ry,rz]=[12*sin(clock)+dy*32,(heart?21*sin(clock):t*240)+dx*37,14*cos(phase+clock)].map(angle=>angle*PI/180)
+ const [cx,cy,cz]=[cos(rx),cos(ry),cos(rz)], [sx,sy,sz]=[sin(rx),sin(ry),sin(rz)]
  const faces=[]
  function point(v){
- const [a,b,z]=qrot(q,v),k=radius*4/(4-z)
+ const [vx,vy,vz]=v
+ const y1=cx*vy-sx*vz,z1=sx*vy+cx*vz
+ const x2=cy*vx+sy*z1,z=-sy*vx+cy*z1
+ const a=cz*x2-sz*y1,b=sz*x2+cz*y1,k=radius*4/(4-z)
  return [x+a*k,y+b*k,z]
  }
  function vertex(i,j){

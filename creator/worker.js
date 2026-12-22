@@ -428,6 +428,7 @@ async function socialFilmImage(request){
 export default {
  async fetch(request,env){
   const path=new URL(request.url).pathname
+  if(path==='/api/wan/status')return request.method==='GET'?json({ready:true,backend:'community',model:'FastWan 2.2 TI2V 5B'}):json({},405)
   if(path==='/api/social-film'||path==='/api/social-film-image'){
    if(request.method!=='GET')return json({},405)
    try{return path==='/api/social-film'?await socialFilmData(request):await socialFilmImage(request)}
