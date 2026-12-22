@@ -110,9 +110,7 @@ function projectShot(c,data,x,t){
    })
    text(c,'Visible recent posts · partial coverage',46,1163,18,muted)
   }else {
-   text(c,'Recent post metrics unavailable',46,991,25,muted,550)
    if(Number.isFinite(x.worth))text(c,'Monthly estimate · $'+x.worth.toFixed(2),46,1033,25,green,650)
-   text(c,'Profile included on the card',46,1080,20,muted)
   }
  }
 }

@@ -47,6 +47,22 @@ export function drawSocialFrame(c,card,stage,local,logo){
  c.beginPath();c.roundRect(left,top,cardW,cardH,28);c.clip()
  c.drawImage(card,left,top,cardW,cardH);c.restore()
  if(progress<.01)return
+ // When X exposes no post, keep the card visible and show only measured metrics.
+ const hasEvidence=!!(stage.capture||data.posts?.some(p=>p.text||p.bitmap)||data.comments?.some(p=>p.text))
+ if(account.n==='X'&&!hasEvidence&&data.summary?.windowDays!==7){
+  const metrics={...data.summary,...Object.fromEntries(Object.entries(account.summary||{}).filter(([,v])=>v!=null))}
+  const values=[['Likes',metrics.likes],['Replies',metrics.replies],['Reposts',metrics.reposts],['Views',metrics.views]].filter(([,v])=>Number.isFinite(v))
+  if(!values.length)return
+  c.save();c.globalAlpha=progress;c.translate(0,28*(1-progress))
+  box(c,36,855,648,180,25,'#111118f2')
+  type(c,'X  /  @'+account.id,56,891,25,'#f9f5ff',650,600)
+  values.forEach(([name,value],i)=>{
+   const step=606/values.length,x=56+i*step
+   type(c,value.toLocaleString('en-US'),x,952,31,accent,700,step-10,'Display')
+   type(c,name,x,989,17,'#c2bacb',500,step-10)
+  })
+  c.restore();return
+ }
  c.save();c.globalAlpha=progress;c.translate(0,28*(1-progress))
  const y=855
  box(c,36,y,648,388,25,'#111118f2')
@@ -87,10 +103,6 @@ export function drawSocialFrame(c,card,stage,local,logo){
   cover(c,visual,56,y+109,width,height,!content&&visual===post?.bitmap)
   if(content)wrap(c,content,294,y+125,365,23,4,'#f4f0f8')
  }else if(content)wrap(c,content,56,y+127,606,25,4,'#f4f0f8')
- else{
-  type(c,'Post content unavailable',56,y+138,26,'#e0dbe6',550)
-  type(c,'Your public profile is still included.',56,y+178,21,'#a9a4b2')
- }
  if(subcomment&&!comment&&!visual&&local>.45){
   type(c,'Comment'+(post.commentAuthor?' · '+post.commentAuthor:''),56,y+222,17,accent,650,610)
   wrap(c,subcomment,56,y+249,600,19,2,'#e3dce6')
