@@ -84,7 +84,7 @@ Serve dist/client as static assets with the ASSETS binding and dist/server/index
 
 ## Share a card or claim a profile
 
-Create a card without signing up. Choose **Create card video** to record a six-second portrait clip locally. Keep the tab active while it renders. The browser chooses MP4 or WebM depending on MediaRecorder support. The renderer uses [Higgsfield’s geometry helpers](https://github.com/higgsfield-ai/higgsfield-video-engineer/blob/main/skills/code-based-films/engine/src/geom.mjs) under the [MIT license](web/HIGGSFIELD-LICENSE.txt).
+Create a card without signing up. Choose **Create card video** to record a six-second portrait clip locally. Keep the tab active while it renders. The browser exports MP4 directly when supported and otherwise converts the recording locally with FFmpeg WebAssembly. Download the MP4 or open the X or LinkedIn composer from Share. Platform links include the card URL. Attach the downloaded MP4 in the composer to share the video. The renderer uses [Higgsfield’s geometry helpers](https://github.com/higgsfield-ai/higgsfield-video-engineer/blob/main/skills/code-based-films/engine/src/geom.mjs) under the [MIT license](web/HIGGSFIELD-LICENSE.txt).
 
 Joining the leaderboard publishes an estimate and a shareable link. To claim a username, add the temporary code to your public bio, verify it, then remove it. If the provider hides the bio, verification cannot complete. Management access stays in that browser. On a new device use **Restore access** and verify the primary account again.
 
@@ -102,7 +102,7 @@ The open-source edition uses generated backgrounds and a same-origin leaderboard
 
 ## License
 
-[MIT](LICENSE) for Socialworth code. Bundled Lucide, Simple Icons, font, word vector and Tesseract assets retain their own licenses in web, web/fonts and web/ocr. Platform marks belong to their respective owners.
+[MIT](LICENSE) for Socialworth code. The optional browser encoder uses [FFmpeg core](https://github.com/ffmpegwasm/ffmpeg.wasm) under [GPL-2.0-or-later](creator/licenses/ffmpeg-gpl-2.0.txt). Its source and build instructions are available in the [upstream core repository](https://github.com/ffmpegwasm/ffmpeg.wasm-core). Bundled Lucide, Simple Icons, font, word vector and Tesseract assets retain their own licenses in web, web/fonts and web/ocr. Platform marks belong to their respective owners.
 
 ### Private browser X analytics
 

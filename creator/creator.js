@@ -3,6 +3,7 @@ import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate} from './browser-x.j
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
+import {toMp4,shareDestinations} from './mp4-export.js'
 import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
@@ -684,7 +685,7 @@ function stop(s){
  if(s.audio&&s.audio.state!=='closed')s.audio.close().catch(()=>{})
 }
 $('#close').onclick=()=>dialog.close()
-dialog.onclose=()=>{const prev=session;session=null;stop(prev);player.replaceChildren();if(videoURL)URL.revokeObjectURL(videoURL);$('#save').onclick=$('#share').onclick=null;restart()}
+dialog.onclose=()=>{const prev=session;session=null;stop(prev);player.replaceChildren();$('#shareOptions').hidden=true;$('#shareOptions').dataset.ready='false';if(videoURL)URL.revokeObjectURL(videoURL);$('#save').onclick=$('#share').onclick=null;restart()}
 $('#record').onclick=async()=>{
  const tech=techAccount(),intro=tech?7:0,seconds=filmSeconds();const s=session={controller:new AbortController()};$('#ready').hidden=true;progress.textContent='Preparing film…';hint.textContent='Keep this tab open.'
  const out=document.createElement('canvas');out.width=720;out.height=1280;player.replaceChildren(out)
@@ -720,7 +721,7 @@ $('#record').onclick=async()=>{
  socialCard.width=720;socialCard.height=1280
  const socialCtx=socialCard.getContext('2d')
 
- const formats=s.dest?['video/webm;codecs=vp8,opus','video/mp4','video/webm']:['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
+ const formats=s.dest?['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
  const type=formats.find(t=>MediaRecorder.isTypeSupported(t))
  if(!type)throw Error()
  const rec=s.rec=new MediaRecorder(s.stream,{mimeType:type,videoBitsPerSecond:6000000}),parts=[]
@@ -756,15 +757,48 @@ $('#record').onclick=async()=>{
  s.timer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},seconds*1000+100)
  tick();await result
  if(session!==s)return
- const mime=rec.mimeType.split(';')[0],file=new File(parts,'Socialworth-'+model.id+'-'+(artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+(mime==='video/mp4'?'.mp4':'.webm'),{type:mime})
+ const mime=rec.mimeType.split(';')[0]
+ let blob=new Blob(parts,{type:mime})
+ if(mime!=='video/mp4'){
+  progress.textContent='Finishing MP4…';hint.textContent='Converting on your device.'
+  blob=await toMp4(blob,{signal:s.controller.signal,onProgress:p=>{if(session===s)progress.textContent='Finishing MP4 · '+Math.floor(p*100)+'%'}})
+  if(session!==s)return
+ }
+ const file=new File([blob],'Socialworth-'+model.id+'-'+(artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+'.mp4',{type:'video/mp4'})
  const video=document.createElement('video');video.src=videoURL=URL.createObjectURL(file);video.playsInline=video.controls=video.loop=true;video.muted=true
  player.replaceChildren(video);video.play().catch(()=>{})
  progress.textContent='Your video is ready'
  $('#save').onclick=()=>download(file,file.name)
- const share=$('#share');share.hidden=!navigator.canShare?.({files:[file]})
- share.onclick=async()=>{try{await navigator.share({files:[file],title:'My Socialworth card'})}catch(e){if(e.name!=='AbortError')hint.textContent='Download to share from your device.'}}
+ const share=$('#share'),options=$('#shareOptions'),native=$('#shareNative')
+ options.hidden=true;share.setAttribute('aria-expanded','false');share.disabled=false
+ native.hidden=!navigator.canShare?.({files:[file]})
+ native.onclick=async()=>{try{await navigator.share({files:[file],title:'My Socialworth card'})}catch(e){if(e.name!=='AbortError')hint.textContent='Download the MP4 to share it.'}}
+ share.onclick=async()=>{
+  options.hidden=!options.hidden;share.setAttribute('aria-expanded',String(!options.hidden))
+  if(options.hidden||options.dataset.ready==='true')return
+  const help=$('#shareHelp');help.textContent='Preparing your card link…'
+  $('#shareX').removeAttribute('href');$('#shareLinkedIn').removeAttribute('href')
+  try{
+   const key=snapshot()
+   let url=lastLink&&lastKey===key?lastLink:null
+   if(!url){
+    const r=await fetch('/api/cards',{method:'POST',headers:{'Content-Type':'application/json'},body:key})
+    const result=await r.json()
+    if(!r.ok||!result.id)throw Error()
+    url=location.origin+'/?c='+result.id
+    lastKey=key;lastLink=url;updateShare()
+   }
+   if(session!==s)return
+   const links=shareDestinations(url)
+   $('#shareX').href=links.x;$('#shareLinkedIn').href=links.linkedin
+   options.dataset.ready='true'
+   help.textContent='Platform links share your card. Attach the downloaded MP4 to include the video.'
+  }catch{help.textContent='Could not create the card link. Close and reopen Share to retry.'}
+ }
+ for(const id of ['#shareX','#shareLinkedIn'])$(id).onclick=()=>{if(!$(id).hasAttribute('href'))return;download(file,file.name)}
+ options.dataset.ready='false'
  $('#ready').hidden=false
- hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+(s.dest?'Unmute to hear the beat. ':'Silent video. ')+(share.hidden?'Download to share from your device.':'')
+ hint.textContent=s.dest?'Unmute to hear the beat.':''
  }catch{if(session===s){progress.textContent='Video unavailable';hint.textContent='Please try again or save your card as an image.'}}
  finally{stop(s)}
 }

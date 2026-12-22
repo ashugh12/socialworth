@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {createRequire} from 'node:module'
 import {build} from 'esbuild'
 const root=process.cwd()
 const cards=process.argv.includes('--creator')
@@ -24,11 +25,14 @@ if(cards)await fs.writeFile(dest+'/client/freefall-market.js',slice(market,'cons
 if(cards){
  const files='brand/mark.svg inter.woff2 font-license.txt fonts icons LICENSE.md higgsfield.mjs HIGGSFIELD-LICENSE.txt ocr word2vec-license.txt'.split(' ')
  for(const f of files)await fs.cp('web/'+f,dest+'/client/'+f,{recursive:true})
- for(const f of ['artwork.js','tech-film.js','tech-public.js','social-film.js','wan-film.js','agent-insights.js','freefall-card.js','draft-cache.js','browser-x.js','credits.txt','ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
+ for(const f of ['artwork.js','tech-film.js','tech-public.js','social-film.js','wan-film.js','agent-insights.js','freefall-card.js','draft-cache.js','mp4-export.js','mp4-worker.js','browser-x.js','credits.txt','ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
 }else await fs.cp('web',dest+'/client',{recursive:true})
 await build({stdin:{contents:sources,resolveDir:root,sourcefile:'ranking-entry.js'},bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:dest+'/server/index.js',external:['canvas'],minify:false,define:{'process.env.NODE_ENV':'"production"'}})
 
 if(cards){
+ const require=createRequire(import.meta.url),coreDir=path.dirname(require.resolve('@ffmpeg/core'))
+ await fs.mkdir(dest+'/client/ffmpeg',{recursive:true})
+ for(const name of ['ffmpeg-core.js','ffmpeg-core.wasm'])await fs.copyFile(path.join(coreDir,name),dest+'/client/ffmpeg/'+name)
  for(const name of ['art','licenses'])await fs.cp('creator/'+name,dest+'/client/'+name,{recursive:true})
  await build({entryPoints:['creator/generator-source.js'],bundle:true,format:'esm',platform:'browser',minify:true,outfile:dest+'/client/generator.js'})
 }

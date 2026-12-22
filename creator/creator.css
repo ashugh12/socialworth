@@ -125,3 +125,8 @@ header{max-width:1280px;padding:22px 5%}main{min-height:calc(100svh - 95px);padd
 #connectedRankLink{color:#c8b2ff;text-decoration:none;font-size:14px}#connectedRankLink[hidden]{display:none}#connectedRankLink:hover{text-decoration:underline}.screen{perspective:1100px}.screen.tilted #preview{box-shadow:0 30px 80px #000a,0 0 65px #a8dcff38;outline-color:#b7cbff66}@media(prefers-reduced-motion:reduce){.screen #preview{transform:none!important;transition:none!important}}
 
 .xConnection #connectX.connected{background:#123024;border-color:#298b60;color:#aaf4be}.xConnection #connectX.connected:hover{background:#193e2e}.connectedCheck{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#42d786;color:#092217;font-weight:900;font-size:13px;line-height:1}.connectedCheck[hidden]{display:none!important}
+#shareOptions[hidden]{display:none}
+#shareOptions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#shareOptions a,#shareOptions button{padding:11px 15px;border:1px solid #45434e;border-radius:12px;background:#24212c;color:#f5efff;font:600 14px Inter,system-ui;text-decoration:none;cursor:pointer}
+#shareOptions a:not([href]){opacity:.5;pointer-events:none}
+#shareHelp{flex-basis:100%;margin:0;color:#bdb7c9;font-size:13px}
