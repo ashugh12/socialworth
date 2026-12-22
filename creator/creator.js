@@ -1,3 +1,4 @@
+import {readDraft,writeDraft} from './draft-cache.js'
 import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate} from './browser-x.js'
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
@@ -479,14 +480,30 @@ let busy=false,auto
 const msg=$('#message'),link=$('#link')
 const connectDialog=$('#connectDialog'),connectButton=$('#connectX'),connectionState=$('#connectionState'),connectProgress=$('#connectProgress'),capturePreview=$('#capturePreview'),shareAnalytics=$('#shareAnalytics'),scrollAnalytics=$('#scrollAnalytics')
 let captureRun=null
-let rankQueue=Promise.resolve()
+let rankQueue=Promise.resolve(),draftSaved=true
+function connectedAccount(){return accounts.find(a=>a.n==='X'&&a.scope==='Connected X analytics')}
+function renderXConnection(){
+ if(guest)return
+ const account=connectedAccount(),link=$('#connectedRankLink')
+ connectButton.classList.toggle('connected',Boolean(account))
+ $('#connectCheck').hidden=!account
+ $('#connectLabel').textContent=account?'X connected':'Connect X'
+ connectButton.title=account?'X connected. Click to refresh analytics.':'Connect your X analytics'
+ if(!account){connectionState.textContent='Private analytics, processed on your device.';link.hidden=true;return}
+ const date=new Date(account.summary?.observed||0).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+ const rank=account.rankStatus==='saved'?' · On leaderboard':account.rankStatus==='pending'?' · Saving rank…':account.rankStatus==='failed'?' · Ranking unavailable':''
+ connectionState.textContent='@'+account.id+' · Captured '+date+(draftSaved?' · Saved on device':' · Browser storage unavailable')+rank
+ link.hidden=account.rankStatus!=='saved'
+}
 function publishConnectedRank(account){
+ account.rankStatus='pending';updateShare()
  const score={username:account.id,worth:account.worth}
  rankQueue=rankQueue.catch(()=>{}).then(async()=>{
+  if(!accounts.includes(account))return
   const response=await fetch('https://socialworth-leaderboard.dotingferry32.chatgpt.site/api/connected-x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(score),credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)})
   if(!response.ok)throw Error('Rank unavailable.')
-  if(accounts.includes(account)){connectionState.textContent='Captured · @'+account.id+' · On leaderboard';$('#connectedRankLink').hidden=false}
- }).catch(()=>{if(accounts.includes(account))connectionState.textContent='Captured · @'+account.id+' · Ranking unavailable. Connect again to retry.'})
+  if(accounts.includes(account)){account.rankStatus='saved';updateShare()}
+ }).catch(()=>{if(accounts.includes(account)){account.rankStatus='failed';updateShare()}})
 }
 function applyFreefallCapture(evidence){
  const account=freefallAccount(evidence,estimateFreefall)
@@ -494,8 +511,7 @@ function applyFreefallCapture(evidence){
  if(index>=0)accounts[index]=account
  else if(accounts.length<12)accounts.push(account)
  else throw Error('Your card already has 12 profiles.')
- refresh();updateShare();msg.textContent='Creator analytics captured. Your worth card is ready.'
- connectionState.textContent='Captured · @'+account.id+' · Saving rank…'
+ account.rankStatus='pending';refresh();msg.textContent='Creator analytics captured. Your worth card is ready.'
  publishConnectedRank(account)
 }
 function stopBrowserCapture(){
@@ -505,7 +521,9 @@ function stopBrowserCapture(){
 }
 connectButton.onclick=()=>{
  if(busy)return
- connectProgress.textContent='Open X Analytics, sign in, choose 7D, then share the X tab.'
+ const connected=connectedAccount()
+ $('#connectTitle').textContent=connected?'Refresh X analytics':'Connect your X'
+ connectProgress.textContent=connected?'Your last capture is saved. Share your X analytics tab only when you want fresh numbers.':'Open X Analytics, sign in, choose 7D, then share the X tab.'
  shareAnalytics.disabled=!navigator.mediaDevices?.getDisplayMedia
  if(shareAnalytics.disabled)connectProgress.textContent='Open Socialworth in a desktop browser that supports tab sharing, such as Chrome.'
  connectDialog.showModal()
@@ -871,15 +889,29 @@ function zoom(t){
 function snapshot(){
  return JSON.stringify({accounts:accounts.map(({id,n,u,worth,scope})=>({id,n,u,worth,scope})),theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value)})
 }
+function saveCreatorDraft(){
+ const shareId=lastLink&&lastKey===snapshot()?new URL(lastLink,location.origin).searchParams.get('c'):null
+ draftSaved=writeDraft({version:1,accounts,theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value),shareId})
+ renderXConnection()
+}
+function restoreCreatorDraft(){
+ const draft=readDraft();if(!draft)return false
+ accounts.push(...draft.accounts);promptBox.value=draft.theme;artworkVersion=draft.artworkVersion;variation=draft.variation;sessionSeed=draft.sessionSeed??sessionSeed
+ camera.selectedIndex=draft.motion;layer.selectedIndex=draft.overlay;strength.value=draft.strength
+ if(draft.shareId&&accounts.length){lastLink=location.origin+'/?c='+draft.shareId;lastKey=snapshot()}
+ return true
+}
 function updateShare(){
  if(guest)return
  const same=lastLink&&lastKey===snapshot()
  $('#publish').disabled=busy||!accounts.length||publishing
  $('#publish').textContent=same?'Copy link':'Create link'
  $('#openLink').hidden=!same;$('#publicURL').hidden=!same
+ if(same){$('#openLink').href=lastLink;$('#publicURL').value=lastLink}
  $('#shareStatus').textContent=same?'Anyone with this link can view your card.':'Anyone with the link can view your card.'
  $('#publish').parentElement.hidden=!accounts.length
  for(const b of [$('#saveImage'),$('#record')])b.disabled=busy||!accounts.length
+ saveCreatorDraft()
 }
 $('#publish').onclick=async()=>{
  const key=snapshot()
@@ -976,4 +1008,11 @@ function people(){
 }
 
 
-visualEffects();state();if(guest){showShared()}else{people();suggest();if(!promptBox.value)promptBox.value='Steve Jobs';direct();selected=portraitIndex;rail();draw(.48);importFreefallCapture();const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
+state();if(guest){visualEffects();showShared()}else{
+ const restored=restoreCreatorDraft();people();suggest();if(!restored&&!promptBox.value)promptBox.value='Steve Jobs';visualEffects()
+ if(restored&&accounts.length){refresh();msg.textContent='Your saved worth card is ready.'}else{direct()}
+ selected=portraitIndex;rail();draw(.48)
+ const hasFreshCapture=location.hash.startsWith('#freefall=');importFreefallCapture()
+ if(restored&&!hasFreshCapture)for(const account of accounts)if(account.scope==='Connected X analytics'&&['pending','failed'].includes(account.rankStatus))publishConnectedRank(account)
+ const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}
+};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
