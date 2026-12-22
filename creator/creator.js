@@ -275,7 +275,7 @@ function angleAt(t){
 function scene(c,i,t,motion){
  const angle=angleAt(t),s=Math.sin(angle),cos=Math.cos(angle)
  const a=Math.abs(cos),side=cos<0?-1:1
- const scale=.93-.105*s*s+.018*Math.sin(t*Math.PI*2)
+ const scale=(.935+.012*Math.sin(t*Math.PI*2))*(1-360/cardPerspective*Math.abs(s))
  if(c===ctx)frameState={side,scale,edge:side*s,a}
  const bg=c.createRadialGradient(360,600,20,360,600,760)
  bg.addColorStop(0,'hsl('+Math.round(direction.h||254)+' 62% 30%)');bg.addColorStop(1,'#050408')
