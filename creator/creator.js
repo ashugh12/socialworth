@@ -321,9 +321,10 @@ function scene(c,i,t,motion){
 }
 function updateFlip(){
  $('#duration').textContent=filmSeconds()+' sec · '+(techAccount()?'Tech film':socialAccounts().length?'Social film':'360°')
- $('#flip').textContent=spinning?'Flip card':back?'Show worth':'Show profiles'
+ const flipLabel=spinning?'Flip card':back?'Show worth':'Show profiles'
+ $('#flip').title=flipLabel;$('#flip').setAttribute('aria-label',flipLabel)
  $('#flip').setAttribute('aria-pressed',String(back))
- $('#saveImage').textContent=back?'Save back':'Save card'
+ $('#saveImage').title=back?'Save back':'Save card';$('#saveImage').setAttribute('aria-label',$('#saveImage').title)
  canvas.setAttribute('aria-label',!accounts.length?'Add your profile':back?list().map(a=>a.n+' @'+a.id).join(', '):'@'+model.id+' · '+money(model.worth)+' · '+list().length+(list().length===1?' profile':' profiles'))
 }
 function flip(){
@@ -335,7 +336,7 @@ $('#flip').onclick=flip
 canvas.onclick=cardClick
 
 promptBox.oninput=()=>{artworkVersion=2;variation=0;direct();selected=portraitIndex;rail()}
-promptBox.onkeydown=e=>{if(e.key==='Enter'&&!busy&&!e.isComposing)$('#record').click()}
+promptBox.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#styleDialog').close()}}
 $('#random').onclick=()=>{artworkVersion=2;variation++;suggest();back=false;direct();selected=portraitIndex;rail()}
 const screen=$('.screen')
 let dx=0,dy=0
@@ -411,7 +412,8 @@ function refresh(){
 }
 function showInsights(){
  const panel=$('#agentInsights'),result=portfolioInsights(accounts)
- panel.hidden=!accounts.length
+ panel.hidden=!accounts.length;$('#insightsOpen').hidden=!accounts.length
+ if(!accounts.length&&$('#insightsDialog').open)$('#insightsDialog').close()
  $('#insightCoverage').textContent=result.priced+' of '+result.total+' profiles priced'+(result.strongest?' · '+result.strongest+' leads':'')
  $('#insightList').replaceChildren(...result.profiles.map(profile=>{
   const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),metrics=document.createElement('div'),action=document.createElement('p'),source=document.createElement('small')
@@ -489,7 +491,7 @@ function renderXConnection(){
  connectButton.classList.toggle('connected',Boolean(account))
  $('#connectCheck').hidden=!account
  $('#connectLabel').textContent=account?'X connected':'Connect X'
- connectButton.title=account?'X connected. Click to refresh analytics.':'Connect your X analytics'
+ connectButton.title=account?'X connected. Click to refresh analytics.':'Connect your X analytics';connectButton.setAttribute('aria-label',connectButton.title)
  if(!account){connectionState.textContent='';link.hidden=true;return}
  const date=new Date(account.summary?.observed||0).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
  const rank=account.rankStatus==='saved'?' · On leaderboard':account.rankStatus==='pending'?' · Saving rank…':account.rankStatus==='failed'?' · Ranking unavailable':''
@@ -512,7 +514,7 @@ function applyFreefallCapture(evidence){
  if(index>=0)accounts[index]=account
  else if(accounts.length<12)accounts.push(account)
  else throw Error('Your card already has 12 profiles.')
- account.rankStatus='pending';refresh();msg.textContent='Creator analytics captured. Your worth card is ready.'
+ account.rankStatus='pending';refresh();msg.textContent=''
  publishConnectedRank(account)
 }
 function stopBrowserCapture(){
@@ -636,7 +638,7 @@ $('#lookup').onsubmit=async e=>{
  refresh()
  }
  if(added||duplicate)link.value=''
- msg.textContent=[added?'Paste another link or flip the card.':'',duplicate?'Duplicate profiles counted once.':'',errors?errors+' unsupported or unreadable.':'',extra?'Up to 12 profiles per card.':''].filter(Boolean).join(' ')
+ msg.textContent=[duplicate?'Already added.':'',errors?errors+' unreadable.':'',extra?'Maximum 12 profiles.':''].filter(Boolean).join(' ')
  }finally{busy=false;link.readOnly=false;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=false;updateShare()}
 }
 
@@ -652,7 +654,7 @@ async function ensureArt(){
 const dialog=$('#film'),player=$('#player'),hint=$('#hint'),progress=$('#progress')
 let session,videoURL
 const wanReady=wanAvailable().then(ready=>{
- if(ready){$('#record').textContent='Create cinematic video';$('#record').title='Create cinematic video'}
+ if(ready){$('#record').title='Create cinematic video';$('#record').setAttribute('aria-label','Create cinematic video')}
  return ready
 })
 function download(file,name){
@@ -840,6 +842,9 @@ function gallery(){
  const tiles=library.flatMap((a,i)=>(a.prompt+" "+a.fx+" "+portraits[i].tags).toLowerCase().includes(q)?[tile(i,false)]:[])
  $('#grid').replaceChildren(...(tiles.length?tiles:['Try a mood, color or platform.']))
 }
+$('#stylePrompt').onclick=()=>{$('#styleDialog').showModal();promptBox.focus()}
+$('#insightsOpen').onclick=()=>$('#insightsDialog').showModal()
+$('#sound').onchange=()=>{const use=$('.soundToggle use');use.setAttribute('href',$('#sound').checked?'#i-sound':'#i-mute');$('.soundToggle').title=$('#sound').checked?'Mute beat':'Enable beat'}
 $('#browse').onclick=()=>{gallery();$('#catalog').showModal()}
 $('#search').oninput=gallery
 $('#effects').onclick=()=>{visualEffects();$('#controls').showModal()}
@@ -939,7 +944,7 @@ function updateShare(){
  if(guest)return
  const same=lastLink&&lastKey===snapshot()
  $('#publish').disabled=busy||!accounts.length||publishing
- $('#publish').textContent=same?'Copy link':'Create link'
+ $('#publish').title=same?'Copy link':'Create link';$('#publish').setAttribute('aria-label',$('#publish').title)
  $('#openLink').hidden=!same;$('#publicURL').hidden=!same
  if(same){$('#openLink').href=lastLink;$('#publicURL').value=lastLink}
  $('#shareStatus').textContent=same?'Anyone with this link can view your card.':'Anyone with the link can view your card.'
@@ -1023,29 +1028,10 @@ function pulse(){
 }
 pulse();if(!globalThis.SOCIALWORTH_STATELESS)setInterval(pulse,45000);document.addEventListener('visibilitychange',pulse)
 
-const galleryPeople=[
- ['LinkedIn','Justin Welsh','https://www.linkedin.com/in/justinwelsh','Turn one problem you solved into a short lesson.',44],
- ['X','Pieter Levels','https://x.com/levelsio','Build in public. Show what changed since yesterday.',63],
- ['Instagram','Peter McKinnon','https://www.instagram.com/petermckinnon/','Tell a story in three frames. Start with the light.',53],
- ['Reddit','Poem_for_your_sprog','https://www.reddit.com/user/Poem_for_your_sprog/','Find a thread you love. Add a reply only you could write.',75],
- ['GitHub','Sindre Sorhus','https://github.com/sindresorhus','Make a tiny tool for a problem you keep facing.',41]
-]
-function people(){
- for(const [platform,name,url,copy,index] of galleryPeople){
- const card=document.createElement('article'),person=document.createElement('a'),desc=document.createElement('p'),b=document.createElement('button'),icon=document.createElement('img')
- const p=portraits[index];card.style.backgroundImage='linear-gradient(transparent 8%,#09090caa 38%,#0f0f15 63%), url('+p.src+')';card.style.backgroundPosition='center, '+(p.tile%5)*25+'% '+Math.floor(p.tile/5)*25+'%';card.style.backgroundSize='100% 100%,500% 500%'
- card.style.setProperty('--tone',library[index].hue)
- icon.src=logos[iconName(platform)].src;icon.alt=platform
- person.href=url;person.target='_blank';person.rel='noopener noreferrer';person.append(icon,name)
- desc.textContent=copy;b.textContent='Try this style';b.onclick=()=>{preset(index);$('.setup').scrollIntoView({behavior:'smooth',block:'start'})}
- card.append(person,desc,b);$('#examples').append(card)
- }
-}
-
 
 state();if(guest){visualEffects();showShared()}else{
- const restored=restoreCreatorDraft();people();suggest();if(!restored&&!promptBox.value)promptBox.value='Steve Jobs';visualEffects()
- if(restored&&accounts.length){refresh();msg.textContent='Your saved worth card is ready.'}else{direct()}
+ const restored=restoreCreatorDraft();suggest();if(!restored&&!promptBox.value)promptBox.value='Steve Jobs';visualEffects()
+ if(restored&&accounts.length){refresh();msg.textContent=''}else{direct()}
  selected=portraitIndex;rail();draw(.48)
  const hasFreshCapture=location.hash.startsWith('#freefall=');importFreefallCapture()
  if(restored&&!hasFreshCapture)for(const account of accounts)if(account.scope==='Connected X analytics'&&['pending','failed'].includes(account.rankStatus))publishConnectedRank(account)
