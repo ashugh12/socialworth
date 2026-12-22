@@ -81,8 +81,17 @@ function showFilters(platforms){
  $('#basis').textContent=platform?'Ranked by full monthly value on '+platform+'.':
   'Your strongest account counts in full. Other verified accounts add 25% each, up to half the top value.'
 }
+async function loadConnectedX(ticket){
+ const panel=$('#connectedXRankings');panel.hidden=Boolean(platform&&platform!=='X');if(panel.hidden)return
+ try{
+  const response=await fetch('/api/connected-x',{cache:'no-store'});if(!response.ok)throw Error()
+  const {rows}=await response.json();if(ticket!==revision)return
+  $('#connectedXRows').innerHTML=rows.length?rows.map(({username,worth},i)=>`<article class="miniRankCard" style="--rankHue:${(i*57+230)%360}"><div class="miniRankTop"><span class="rankIcon">${logo('X')}</span><span class="rankChip">#${i+1}</span></div><div class="rankUser"><a href="https://x.com/${esc(username)}" target="_blank" rel="noopener noreferrer">@${esc(username)}</a><small>Connected X</small></div><strong class="miniRankPrice">${compactDollars(worth)}</strong><div class="rankCardBottom"><small>Monthly estimate</small></div></article>`).join(''):'<p>No connected X scores yet.</p>'
+ }catch{if(ticket===revision)$('#connectedXRows').textContent='Connected X rankings are temporarily unavailable.'}
+}
 async function loadRankings(){
  const ticket=++revision
+ loadConnectedX(ticket)
  $('#rankReload').disabled=true
  const params=new URLSearchParams({username:selected,platform})
  try{

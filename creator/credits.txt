@@ -4,3 +4,5 @@ Bottts: Pablo Stanley, free for personal and commercial use, https://www.dicebea
 Pixel Art: Florian Körner, CC0 1.0, https://www.dicebear.com/styles/pixel-art/
 See licenses/ for the distributed license texts.
 Portrait collection: original generated illustrations.
+
+Tech icons: original AI-generated editorial likenesses of Steve Jobs, Ada Lovelace, Alan Turing, Grace Hopper, Tim Berners-Lee and Linus Torvalds, used as creative inspiration. No endorsement implied.

@@ -7,6 +7,9 @@ const collections=[
  ['Motion & culture','Noir detective|Retro skater|Pastel idol|Futuristic athlete|Red opera performer|Golden desert prince|Jade warrior|Silver ballet dancer|Electric street racer|Violet witch|Arctic ranger|Blue jazz player|Green forest elf|Rose fashion artist|Masked hero|Twilight adventurer|Solar princess|Pirate navigator|Neon graffiti artist|Punk musician|Cosmic knight|Cyber journalist|Chess player|Emerald dragon hunter|Midnight oracle','cinema editorial aesthetic animation vintage style neon culture']
 ]
 export const portraits=collections.flatMap(([group,names,tags],sheet)=>names.split('|').map((name,i)=>({name,group,tags,sheet,tile:i,src:'art/collection-'+sheet+'.jpg'})))
+// Original generated editorial likenesses, separate from the illustrated library.
+const techIcons=[['Steve Jobs','design product apple founder entrepreneur'],['Ada Lovelace','mathematics computing programming algorithm'],['Alan Turing','computer science mathematics cryptography ai'],['Grace Hopper','compiler programming software engineering'],['Tim Berners-Lee','web internet network inventor'],['Linus Torvalds','linux git kernel open source github coding developer']]
+portraits.push(...techIcons.map(([name,tags],tile)=>({name,group:'Tech icons',tags:'technology tech pioneer engineer '+tags,sheet:5,tile,cols:3,rows:2,src:'art/tech-icons.jpg'})))
 const groups={
  arena:['Football striker','Sprinter','Basketball athlete','Futuristic athlete'],
  neon:['Cyberpunk hacker','Coder','Android','Electric street racer','Neon graffiti artist'],
@@ -27,7 +30,7 @@ export function choosePortrait(prompt, world, seed, variation){
  const words=prompt.toLowerCase().match(/[a-z0-9]+/g)||[]
  const exact=portraits.findIndex(p=>p.name.toLowerCase()===prompt.toLowerCase())
  if(exact!==-1&&variation===0)return exact
- const aliases=/ronaldo|cr7|messi|soccer/.test(prompt)?groups.arena:/developer|programmer|github|coding|tech/.test(prompt)?['Coder','Engineer','Inventor','Cyberpunk hacker']:[]
+ const aliases=/ronaldo|cr7|messi|soccer/.test(prompt)?groups.arena:/developer|programmer|github|coding|tech/.test(prompt)?techIcons.map(([name])=>name):[]
  const candidates=portraits.map((p,i)=>{
   const title=p.name.toLowerCase(),tag=p.tags.toLowerCase()
   let score=words.reduce((a,w)=>a+(w.length>=3?(title.includes(w)?5:tag.includes(w)?1:0):0),0)

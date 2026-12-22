@@ -17,7 +17,7 @@ function seed(host,platform,handle,worth){
 seed('github.com','GitHub','sample',112)
 seed('dev.to','DEV Community','sample',84)
 seed('github.com','GitHub','nova',121)
-migrate(2)
+migrate(2);migrate(3)
 const DB={
  prepare(sql){
   const q=db.prepare(sql)
@@ -62,3 +62,20 @@ assert.equal(JSON.stringify(page).includes(token),false)
 await request({...attach,token},'',422)
 await request({...attach,token,url:'https://github.com/nova'},'',422)
 console.log('Pass: migration, ranking, verification, replay, duplicate claims, account linking, old URLs and platform scores')
+
+// Browser-derived rankings persist exactly two fields and reject private evidence.
+const creatorOrigin='https://socialworth-cards.dotingferry32.chatgpt.site'
+async function connected(body,status=200,origin=creatorOrigin){
+ const init=body===null?{}:{method:'POST',headers:{'Origin':origin,'Content-Type':'application/json'},body:JSON.stringify(body)}
+ const response=await app.fetch(new Request('https://example.com/api/connected-x',init),{DB},ctx)
+ assert.equal(response.status,status)
+ return response.json()
+}
+assert.deepEqual(db.prepare('PRAGMA table_info(connected_x_scores)').all().map(x=>x.name),['username','worth'])
+await connected({username:'Fixture',worth:63.8,impressions:6700},400)
+await connected({username:'Fixture',worth:300},400)
+await connected({username:'Fixture',worth:63.8},403,'https://unrelated.example')
+await connected({username:'Fixture',worth:63.8})
+await connected({username:'fixture',worth:64})
+assert.deepEqual((await connected(null)).rows,[{username:'Fixture',worth:64}])
+console.log('Connected X: only username and worth stored, validated origin and shape, case-insensitive score update.')

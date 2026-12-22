@@ -213,6 +213,32 @@ async function verifyClaim(env,body){
  return {username:name,token:primary?token:undefined}
 }
 
+// Private browser captures supply exactly these two creator-reported fields.
+// The score is not verified ownership or an independently measured X profile.
+const creatorOrigin='https://socialworth-cards.dotingferry32.chatgpt.site'
+async function connectedXLeaderboard(request,env){
+ const origin=request.headers.get('Origin'),same=new URL(request.url).origin
+ const headers={'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store','Vary':'Origin'}
+ if(origin===creatorOrigin)headers['Access-Control-Allow-Origin']=creatorOrigin
+ const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers})
+ if(request.method==='OPTIONS'){
+  if(origin!==creatorOrigin)return respond({error:'Origin not allowed'},403)
+  return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}})
+ }
+ if(request.method==='GET'){
+  const data=await env.DB.prepare('SELECT username,worth FROM connected_x_scores ORDER BY worth DESC,username COLLATE NOCASE ASC LIMIT 200').all()
+  return respond({rows:data.results||[]})
+ }
+ if(request.method!=='POST')return respond({error:'Method not allowed'},405)
+ if(origin!==creatorOrigin&&origin!==same)return respond({error:'Submit from Socialworth.'},403)
+ if(!request.headers.get('Content-Type')?.startsWith('application/json')||Number(request.headers.get('Content-Length'))>256)return respond({error:'Invalid score'},400)
+ let body;try{const input=await request.text();if(input.length>256)throw Error();body=JSON.parse(input)}catch{return respond({error:'Invalid score'},400)}
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='username,worth'||typeof body.username!=='string'||!(/^[a-z0-9_]{1,15}$/i.test(body.username))||typeof body.worth!=='number'||!Number.isFinite(body.worth)||body.worth<0||body.worth>190)return respond({error:'Only a valid X username and estimated worth are accepted.'},400)
+ const worth=Math.round(body.worth*100)/100
+ await env.DB.prepare('INSERT INTO connected_x_scores(username,worth) VALUES(?,?) ON CONFLICT(username) DO UPDATE SET worth=excluded.worth').bind(body.username,worth).run()
+ return respond({username:body.username,worth})
+}
+
 async function leaderboard(request,env,ctx){
  const url=new URL(request.url)
  if(request.method==='GET'){
@@ -245,6 +271,9 @@ async function leaderboard(request,env,ctx){
 export {publicProfile,measure,rankMetric}
 export default {
  async fetch(request,env,ctx){
+  if(new URL(request.url).pathname==='/api/connected-x'){
+   try{return await connectedXLeaderboard(request,env)}catch{return json({error:'Connected X rankings unavailable'},503)}
+  }
   if(new URL(request.url).pathname==='/api/leaderboard'){
    try{return await leaderboard(request,env,ctx)}
    catch{return json({error:'Leaderboard temporarily unavailable.'},503)}
