@@ -10,6 +10,10 @@
     {
       "source": "/visitor-console",
       "destination": "/api/visitor-console"
+    },
+    {
+      "source": "/my-analytics",
+      "destination": "/api/my-analytics"
     }
   ]
 }

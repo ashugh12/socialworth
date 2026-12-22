@@ -142,7 +142,7 @@ To deploy manually with the Vercel Build Output API, run
 `npm run build:vercel` followed by `vercel deploy --prebuilt --prod`.
 The existing public X leaderboard remains the destination for connected scores.
 Private visitor counts use the connected private Vercel Blob store. Open
-`/visitor-console` and sign in with the production `VISITOR_CONSOLE_SECRET`.
+`/my-analytics` (the previous `/visitor-console` also works) and sign in with the production `VISITOR_CONSOLE_SECRET`.
 The console shows distinct browsers and new browsers today in UTC. A random
 browser ID is hashed before storage. No profile details or IP addresses are
 stored by the counter. The counter is subject to Vercel Blob usage limits.

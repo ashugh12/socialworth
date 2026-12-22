@@ -30,18 +30,18 @@ function headers(res){
 }
 const cookie=(value,age)=>cookieName+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+age
 const json=(res,status,data)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))}
-const redirect=res=>{res.statusCode=303;res.setHeader('Location','/visitor-console');res.end()}
+const redirect=res=>{res.statusCode=303;res.setHeader('Location','/my-analytics');res.end()}
 async function body(req){
  let raw=''
  for await(const chunk of req){raw+=chunk;if(raw.length>1024)throw Error('Too large')}
  return raw
 }
-const base=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialworth · Visitors</title>
-<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#09090c;color:#f7f6fa;font:16px system-ui;text-align:center}main{width:min(900px,95vw);padding:30px}header{font-weight:700;color:#c6b2ff;letter-spacing:.08em}h1{font-size:clamp(24px,4vw,48px);font-weight:500;letter-spacing:-.04em}strong{display:block;font-size:clamp(70px,21vw,250px);letter-spacing:-.08em;line-height:1.2;font-variant-numeric:tabular-nums}p,small{color:#bdbac7}input,button{font:inherit;border:1px solid #45434e;border-radius:12px;padding:12px 18px;background:#19191f;color:white}button{cursor:pointer}form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}footer{margin-top:24px}</style><main><header>SOCIALWORTH</header>`
-const login=error=>base+`<h1>Private visitor console</h1><form method="post" action="/api/visitor-login"><input type="password" name="password" required autocomplete="current-password" aria-label="Console password" placeholder="Console password"><button>Sign in</button></form>${error?'<p>Incorrect password.</p>':''}</main></html>`
-const dashboard=base+`<h1>Unique visitors</h1><strong id="total">—</strong><p id="today">Loading…</p><small id="updated">Distinct browsers</small><footer><button id="full">Full screen</button> <form style="display:inline" method="post" action="/api/visitor-logout"><button>Sign out</button></form></footer></main>
+const base=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My analytics · Socialworth</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#09090c;color:#f7f6fa;font:16px system-ui;text-align:center}main{width:min(900px,95vw);padding:30px}header{font-weight:700;color:#c6b2ff;letter-spacing:.08em}h1{font-size:clamp(24px,4vw,48px);font-weight:500;letter-spacing:-.04em}strong{display:block;font-size:clamp(70px,21vw,250px);letter-spacing:-.08em;line-height:1.2;font-variant-numeric:tabular-nums}p,small{color:#bdbac7}input,button{font:inherit;border:1px solid #45434e;border-radius:12px;padding:12px 18px;background:#19191f;color:white}button{cursor:pointer}form{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}footer{margin-top:24px}.eyebrow{color:#b9a1ff;font-size:12px;letter-spacing:.12em;text-transform:uppercase}#trend{margin:28px auto 0;max-width:580px;text-align:left}#trend h2{font-size:16px;font-weight:600;color:#c8c1d5}.bars{display:flex;align-items:end;gap:10px;height:120px}.day{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:5px;height:100%;min-width:0}.bar{width:100%;max-width:54px;background:linear-gradient(#c5aaff,#6748b4);border-radius:7px 7px 2px 2px;min-height:2px}.day small{font-size:12px}.day span{font-size:13px;color:#e2d8ff}footer{display:flex;justify-content:center;align-items:center;gap:10px}</style><main><header>SOCIALWORTH</header>`
+const login=error=>base+`<p class="eyebrow">Personal workspace</p><h1>My analytics</h1><p>Sign in to view your private visitor dashboard.</p><form method="post" action="/api/visitor-login"><input type="password" name="password" required autocomplete="current-password" aria-label="Console password" placeholder="Console password"><button>Sign in</button></form>${error?'<p>Incorrect password.</p>':''}</main></html>`
+const dashboard=base+`<p class="eyebrow">Personal workspace</p><h1>Unique visitors</h1><strong id="total">—</strong><p id="today">Loading…</p><small id="updated">Distinct browsers</small><section id="trend" aria-label="New browsers over seven days"><h2>Last 7 days</h2><div class="bars" id="bars"></div></section><footer><button id="full">Full screen</button> <form style="display:inline" method="post" action="/api/visitor-logout"><button>Sign out</button></form></footer></main>
 <script>
-async function refresh(){try{const r=await fetch('/api/visitor-stats',{cache:'no-store'});if(r.status===401){location.href='/visitor-console';return}if(!r.ok)throw Error();const d=await r.json();document.querySelector('#total').textContent=d.total.toLocaleString();document.querySelector('#today').textContent=d.today.toLocaleString()+' new today';document.querySelector('#updated').textContent='Distinct browsers · Updated '+new Date().toLocaleTimeString()}catch{document.querySelector('#today').textContent='Unable to refresh. Retrying…'}}
+async function refresh(){try{const r=await fetch('/api/visitor-stats',{cache:'no-store'});if(r.status===401){location.href='/my-analytics';return}if(!r.ok)throw Error();const d=await r.json();document.querySelector('#total').textContent=d.total.toLocaleString();document.querySelector('#today').textContent=d.today.toLocaleString()+' new today';document.querySelector('#updated').textContent='Distinct browsers · UTC · Updated '+new Date().toLocaleTimeString();const bars=document.querySelector('#bars'),peak=Math.max(1,...d.daily.map(x=>x.count));bars.replaceChildren(...d.daily.map(x=>{const day=document.createElement('div'),value=document.createElement('span'),bar=document.createElement('div'),label=document.createElement('small');day.className='day';bar.className='bar';bar.style.height=Math.max(2,72*x.count/peak)+'px';value.textContent=x.count;label.textContent=x.date.slice(5);day.title=x.date+': '+x.count+' new browsers';day.append(value,bar,label);return day}))}catch{document.querySelector('#today').textContent='Unable to refresh. Retrying…'}}
 document.querySelector('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 refresh();setInterval(refresh,60000)
 </script></html>`
@@ -49,17 +49,19 @@ let cached=null
 export async function visitorStats(){
  if(cached&&Date.now()-cached.at<60000)return cached.data
  const start=new Date();start.setUTCHours(0,0,0,0)
+ const daily=Array.from({length:7},(_,i)=>({date:new Date(+start-(6-i)*86400000).toISOString().slice(0,10),count:0}))
+ const byDate=new Map(daily.map(d=>[d.date,d]))
  let total=0,today=0,cursor
  do{
   const page=await list({prefix:'visitors/',limit:1000,...(cursor?{cursor}:{})})
-  for(const item of page.blobs){if(!/^visitors\/[a-f0-9]{64}\.json$/.test(item.pathname))continue;total++;if(new Date(item.uploadedAt)>=start)today++}
+  for(const item of page.blobs){if(!/^visitors\/[a-f0-9]{64}\.json$/.test(item.pathname))continue;total++;const uploaded=new Date(item.uploadedAt);if(uploaded>=start)today++;const day=byDate.get(uploaded.toISOString().slice(0,10));if(day)day.count++}
   cursor=page.hasMore?page.cursor:undefined
   if(page.hasMore&&!cursor)throw Error('Missing cursor')
  }while(cursor)
- const data={total,today};cached={at:Date.now(),data};return data
+ const data={total,today,daily};cached={at:Date.now(),data};return data
 }
 export async function handleVisitors(req,res,path){
- if(!['/api/pulse','/visitor-console','/api/visitor-console','/api/visitor-login','/api/visitor-logout','/api/visitor-stats'].includes(path))return false
+ if(!['/api/pulse','/visitor-console','/my-analytics','/api/my-analytics','/api/visitor-console','/api/visitor-login','/api/visitor-logout','/api/visitor-stats'].includes(path))return false
  headers(res)
  const origin='https://'+req.headers.host
  const same=()=>req.headers.origin===origin
