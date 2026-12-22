@@ -41,5 +41,5 @@ export function profileInsight(account){
 
 export function portfolioInsights(accounts){
  const priced=accounts.filter(a=>Number.isFinite(a.worth)),strongest=[...priced].sort((a,b)=>b.worth-a.worth)[0]
- return {worth:portfolioWorth(accounts),priced:priced.length,total:accounts.length,strongest:strongest?.n||null,profiles:accounts.map(profileInsight),basis:'Estimated monthly sponsorship value from observed public signals'}
+ return {worth:portfolioWorth(accounts),priced:priced.length,total:accounts.length,strongest:strongest?.n||null,profiles:accounts.map(profileInsight),basis:accounts.some(a=>a.scope==='Connected X analytics')?'Estimated monthly sponsorship value from creator-provided analytics and public signals':'Estimated monthly sponsorship value from observed public signals'}
 }

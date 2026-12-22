@@ -104,10 +104,22 @@ The open-source edition uses generated backgrounds and a same-origin leaderboard
 
 [MIT](LICENSE) for Socialworth code. Bundled Lucide, Simple Icons, font, word vector and Tesseract assets retain their own licenses in web, web/fonts and web/ocr. Platform marks belong to their respective owners.
 
-### Connected X creator analytics
+### Connected X with Freefall
 
-The optional hosted connector opens an isolated Browserbase session and signs the creator in through its provider-hosted Live View. Once X's account analytics is visible and the account handle matches, it selects the seven-day range, reads impressions and engagement, scrolls the analytics overview, and attempts the three-month range. The card uses the existing screenshot-based sponsorship estimate. X may abbreviate totals and the three-month range may be unavailable. Provider hosting and sign-in availability need to be verified on the deployed host.
+Use the creator's own browser to read the X account analytics. Freefall detects changed frames after the agent scrolls the visible dashboard, while Agent Reach provides the dedicated browser and retained X sign-in. The collector selects seven days and, when available, three months. It reads only the signed-in account's visible engagement metrics and opens Socialworth with the resulting card. The numeric capture is processed in the creator's browser. Only an explicitly shared card creates a public link. No browser hosting account, cookies, credentials, screenshots or private analytics uploads are required.
 
-For the creator Worker, apply `creator/0001_x_connections.sql` after `creator/0000_cards.sql`. Set `X_BROWSERBASE_API_KEY` as a server-side secret and `X_BROWSERBASE_ENABLED=true` only after configuring a free Browserbase project and verifying its live sign-in. No provider key, private analytics or browser profile should be committed. A random HttpOnly device cookie associates the visitor with their isolated provider context, and the disconnect action deletes it. The connector disables provider session recording and logging, never reads credential fields or X cookies, and does not publish private analytics in shared cards. The pilot reserves five minutes per scan and caps reservations to one browser hour per calendar month. This is a limited free pilot, not unlimited capacity. Browser sessions are released after each scan.
+On the creator's device, with Python 3.12 and Git installed:
 
-Test with `node scripts/build-worker.mjs --creator --local-metrics` and `node scripts/test-connected-x.mjs` on Node 22 or later. The test simulates the browser provider and checks streaming, identity parsing, the valuation, private session ownership and disconnect; a real hosted sign-in remains a separate verification step.
+```sh
+git clone https://github.com/ashugh12/socialworth.git
+cd socialworth
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r scripts/freefall-x-requirements.txt
+agent-reach add twitter
+python scripts/freefall_x.py
+```
+
+Sign into X in the Agent Reach window if prompted. The card opens automatically. Run the final command again to refresh your estimate; X may request sign-in after its session expires. The collector is local and needs to run on each creator's device, so the website has no dependency on the Socialworth developer's Mac. The script's `--handle` option can verify an expected X account, and `--no-open` is a local test mode. The displayed estimate is creator-provided and is unverified for public ranking purposes.
+
+Test the card flow with `node scripts/build-worker.mjs --creator --local-metrics` and `node scripts/test-connected-x.mjs`.
