@@ -406,7 +406,7 @@ function showInsights(){
  }))
  $('#monitorX').hidden=!accounts.some(a=>a.n==='X')
 }
-let monitored,timelineScript,monitorTimer,monitorBusy=false
+let monitored,timelineScript,monitorTimer,timelineTimer,monitorBusy=false
 function monitorEvidence(){
  if(!monitored)return
  const info=profileInsight(monitored)
@@ -437,20 +437,24 @@ $('#monitorX').onclick=async()=>{
  monitored=accounts.find(a=>a.n==='X');if(!monitored)return
  const dialog=$('#xMonitor'),frame=$('#xTimeline'),profile=monitored
  $('#monitorHandle').textContent='@'+profile.id;$('#openX').href=profile.u
- frame.replaceChildren();monitorEvidence();dialog.showModal()
+ frame.textContent='Loading public X timeline…';monitorEvidence();dialog.showModal()
  clearInterval(monitorTimer);monitorTimer=setInterval(refreshMonitor,120000)
  try{
   timelineScript??=load('https://platform.twitter.com/widgets.js').catch(error=>{timelineScript=null;throw error})
   await timelineScript
   if(monitored===profile&&dialog.open&&window.twttr?.widgets){
+   frame.replaceChildren()
    const widget=await window.twttr.widgets.createTimeline({sourceType:'profile',screenName:profile.id},frame,{height:340,theme:'dark',chrome:'noheader nofooter'})
    if(!widget)throw Error()
+   clearTimeout(timelineTimer);timelineTimer=setTimeout(()=>{
+    if(dialog.open&&monitored===profile&&widget.getBoundingClientRect().height<40)frame.textContent='The embedded timeline is unavailable. Open X to view the live profile.'
+   },8000)
   }else if(dialog.open)throw Error('Timeline unavailable')
  }catch{if(dialog.open)frame.textContent='The X timeline is unavailable here. Open X to view posts.'}
 }
 $('#refreshMonitor').onclick=refreshMonitor
 $('#closeMonitor').onclick=()=>$('#xMonitor').close()
-$('#xMonitor').onclose=()=>{clearInterval(monitorTimer);monitored=null;$('#xTimeline').replaceChildren()}
+$('#xMonitor').onclose=()=>{clearInterval(monitorTimer);clearTimeout(timelineTimer);monitored=null;$('#xTimeline').replaceChildren()}
 let busy=false,auto
 const msg=$('#message'),link=$('#link')
 link.onpaste=e=>{
