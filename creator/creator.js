@@ -460,22 +460,44 @@ $('#closeMonitor').onclick=()=>$('#xMonitor').close()
 $('#xMonitor').onclose=()=>{clearInterval(monitorTimer);clearTimeout(timelineTimer);monitored=null;$('#xTimeline').replaceChildren()}
 let busy=false,auto
 const msg=$('#message'),link=$('#link')
-const connectDialog=$('#connectDialog')
-$('#connectX').onclick=()=>connectDialog.showModal()
+const connectDialog=$('#connectDialog'),connectButton=$('#connectX'),connectionState=$('#connectionState'),connectProgress=$('#connectProgress'),connectSetup=$('#connectSetup')
+const localConnector='http://127.0.0.1:47691'
+let connecting=false
+function applyFreefallCapture(evidence){
+ const account=freefallAccount(evidence,estimateFreefall)
+ const index=accounts.findIndex(a=>a.u.toLowerCase()===account.u.toLowerCase())
+ if(index>=0)accounts[index]=account
+ else if(accounts.length<12)accounts.push(account)
+ else throw Error('Your card already has 12 profiles.')
+ refresh();updateShare();msg.textContent='Freefall analytics captured. Your worth card is ready.'
+ connectionState.textContent='Captured · @'+account.id
+}
+async function scanFreefall(){
+ if(connecting||busy)return
+ connecting=true;connectButton.disabled=true;connectSetup.hidden=true;connectProgress.textContent='Connecting to Freefall on your device…';connectDialog.showModal()
+ try{
+  const status=await fetch(localConnector+'/health',{cache:'no-store',signal:AbortSignal.timeout(5000)})
+  if(!status.ok)throw Error('Freefall is unavailable.')
+  if((await status.json()).busy)throw Error('A local scan is already running. Wait for it to finish and try again.')
+  connectProgress.textContent='Open the Agent Reach browser if X asks you to sign in. Freefall will scan your analytics automatically.'
+  const selected=accounts.filter(a=>a.n==='X'),handle=selected.length===1?selected[0].id:null
+  const response=await fetch(localConnector+'/capture',{method:'POST',headers:{'Content-Type':'application/json','X-Socialworth-Freefall':'1'},body:JSON.stringify({handle}),signal:AbortSignal.timeout(330000)})
+  const evidence=await response.json();if(!response.ok)throw Error(evidence.error||'Freefall was unable to scan X.')
+  applyFreefallCapture(evidence);connectDialog.close()
+ }catch(error){
+  if(error.name==='TypeError'||error.name==='TimeoutError'||error.message==='Freefall is unavailable.'){
+   connectProgress.textContent='Start the Freefall connector on your device, then try again. If your browser asks for local network access, allow it.';connectSetup.hidden=false
+  }else connectProgress.textContent=error.message||'Freefall could not scan your X account.'
+ }finally{connecting=false;connectButton.disabled=false}
+}
+connectButton.onclick=scanFreefall
+$('#retryConnection').onclick=()=>{connectDialog.close();scanFreefall()}
 $('#closeConnection').onclick=()=>connectDialog.close()
-async function importFreefallCapture(){
+function importFreefallCapture(){
  if(!location.hash.startsWith('#freefall='))return
  const fragment=location.hash
  history.replaceState(history.state,'',location.pathname+location.search)
- try{
-  const account=freefallAccount(decodeFreefall(fragment),estimateFreefall)
-  const index=accounts.findIndex(a=>a.u.toLowerCase()===account.u.toLowerCase())
-  if(index>=0)accounts[index]=account
-  else if(accounts.length<12)accounts.push(account)
-  else throw Error('Your card already has 12 profiles.')
-  refresh();updateShare();msg.textContent='Freefall analytics captured. Your worth card is ready.'
-  $('#connectionState').textContent='Captured · @'+account.id
- }catch(error){msg.textContent=error.message||'Freefall capture could not be read.'}
+ try{applyFreefallCapture(decodeFreefall(fragment))}catch(error){msg.textContent=error.message||'Freefall capture could not be read.'}
 }
 link.onpaste=e=>{
  const raw=e.clipboardData?.getData('text/plain')

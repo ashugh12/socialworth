@@ -8,6 +8,8 @@ import argparse
 import base64
 import json
 from io import BytesIO
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock
 import re
 import time
 from urllib.parse import urlparse
@@ -19,6 +21,9 @@ from PIL import Image
 
 ANALYTICS = 'https://x.com/i/account_analytics'
 CREATOR = 'https://socialworth-cards.dotingferry32.chatgpt.site/'
+ORIGIN = CREATOR.rstrip('/')
+PORT = 47691
+ACTIVE = Lock()
 LABELS = {'impressions': 'Impressions', 'engagementRate': 'Engagement rate', 'interactions': 'Engagements', 'profileVisits': 'Profile visits', 'replies': 'Replies', 'likes': 'Likes', 'reposts': 'Reposts', 'bookmarks': 'Bookmarks', 'shares': 'Shares'}
 ACCOUNT = r'''(()=>{if(location.origin!=='https://x.com'||location.pathname!=='/i/account_analytics')return null;const button=document.querySelector('button[aria-label="Account menu"], [data-testid="SideNav_AccountSwitcher_Button"]');const handle=button?.getBoundingClientRect().width?button.innerText.match(/@([A-Za-z0-9_]{1,15})\b/)?.[1]:null;return {handle,text:document.body.innerText.slice(0,20000)}})()'''
 
@@ -150,12 +155,93 @@ def scan(expected=None, timeout=300):
     return {'version': 1, 'handle': handle, 'week': week, 'quarter': quarter, 'frames': scoped.frames, 'observed': round(time.time() * 1000)}
 
 
+class LocalConnector(BaseHTTPRequestHandler):
+    """Read-only loopback connector for the creator's own Socialworth tab."""
+    def log_message(self, format, *args):
+        return  # Never log private analytics or browser contents.
+
+    def allowed(self):
+        return self.headers.get('Origin') == ORIGIN and self.headers.get('Host') == f'127.0.0.1:{PORT}'
+
+    def respond(self, status, payload=None):
+        body = json.dumps(payload).encode() if payload is not None else b''
+        self.send_response(status)
+        if self.allowed():
+            self.send_header('Access-Control-Allow-Origin', ORIGIN)
+            self.send_header('Vary', 'Origin')
+            self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Socialworth-Freefall')
+            if self.headers.get('Access-Control-Request-Private-Network') == 'true':
+                self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        if body:
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    def do_OPTIONS(self):
+        if self.path not in ('/health', '/capture') or not self.allowed():
+            self.respond(403)
+        else:
+            self.respond(204)
+
+    def do_GET(self):
+        if not self.allowed() or self.path != '/health':
+            self.respond(403)
+            return
+        self.respond(200, {'ready': True, 'busy': ACTIVE.locked(), 'mode': 'Freefall local'})
+
+    def do_POST(self):
+        if not self.allowed() or self.path != '/capture' or self.headers.get('X-Socialworth-Freefall') != '1' or not self.headers.get('Content-Type', '').startswith('application/json'):
+            self.respond(403)
+            return
+        if not ACTIVE.acquire(blocking=False):
+            self.respond(409, {'error': 'A local scan is already running.'})
+            return
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= 1024:
+                raise ValueError('Invalid request.')
+            params = json.loads(self.rfile.read(length))
+            expected = params.get('handle')
+            if expected is not None and (not isinstance(expected, str) or not re.fullmatch(r'[A-Za-z0-9_]{1,15}', expected)):
+                raise ValueError('Invalid X handle.')
+            self.respond(200, scan(expected))
+        except (ValueError, TypeError, AttributeError):
+            self.respond(400, {'error': 'Enter a valid profile.'})
+        except RuntimeError as error:
+            self.respond(422, {'error': str(error)})
+        except Exception:
+            self.respond(503, {'error': 'The local X browser could not finish the scan. Restart the Freefall connector.'})
+        finally:
+            ACTIVE.release()
+
+
+def serve():
+    server = ThreadingHTTPServer(('127.0.0.1', PORT), LocalConnector)
+    print('Freefall ready. Open Socialworth and click Connect X with Freefall. Press Ctrl+C to stop.', flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--handle', help='Expected X handle (optional)')
     parser.add_argument('--timeout', type=int, default=300)
+    parser.add_argument('--serve', action='store_true', help='Listen on loopback for the Socialworth Connect X button')
     parser.add_argument('--no-open', action='store_true', help='Return numeric evidence locally for testing')
     args = parser.parse_args()
+    if args.serve:
+        serve()
+        return
     expected = args.handle.removeprefix('@') if args.handle else None
     if expected and not re.fullmatch(r'[A-Za-z0-9_]{1,15}', expected):
         parser.error('Enter a valid X handle.')

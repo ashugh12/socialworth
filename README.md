@@ -117,9 +117,9 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r scripts/freefall-x-requirements.txt
 agent-reach add twitter
-python scripts/freefall_x.py
+python scripts/freefall_x.py --serve
 ```
 
-Sign into X in the Agent Reach window if prompted. The card opens automatically. Run the final command again to refresh your estimate; X may request sign-in after its session expires. The collector is local and needs to run on each creator's device, so the website has no dependency on the Socialworth developer's Mac. The script's `--handle` option can verify an expected X account, and `--no-open` is a local test mode. The displayed estimate is creator-provided and is unverified for public ranking purposes.
+Open [Socialworth](https://socialworth-cards.dotingferry32.chatgpt.site/) and click **Connect X with Freefall** while the local connector runs. If the browser asks for local network access, allow it for Socialworth. Sign into X in the Agent Reach window if prompted. The card updates automatically and you can click Connect again to refresh. The connector binds exclusively to the local device and accepts requests only from the Socialworth origin. X may request sign-in after its session expires. You can also run `python scripts/freefall_x.py` for a direct card-opening scan without the long-running connector. The collector is local and needs to run on each creator's device, so the website has no dependency on the Socialworth developer's Mac. The script's `--handle` option can verify an expected X account, and `--no-open` is a local test mode. The displayed estimate is creator-provided and is unverified for public ranking purposes.
 
 Test the card flow with `node scripts/build-worker.mjs --creator --local-metrics` and `node scripts/test-connected-x.mjs`.
