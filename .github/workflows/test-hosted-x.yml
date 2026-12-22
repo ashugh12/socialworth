@@ -1,0 +1,38 @@
+name: Hosted X evidence test
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Public X profile or handle
+        required: true
+        default: AshutoshMi20191
+  push:
+    paths:
+      - 'hosted-x/**'
+      - '.github/workflows/test-hosted-x.yml'
+permissions:
+  contents: read
+jobs:
+  public-x-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    env:
+      TEST_X_PROFILE: ${{ github.event.inputs.profile || 'AshutoshMi20191' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated browser and evidence tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb tesseract-ocr
+          python -m pip install -r hosted-x/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Run hosted read-only agent test
+        run: |
+          cd hosted-x
+          python serve.py > hosted-browser.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          python test_hosted.py
