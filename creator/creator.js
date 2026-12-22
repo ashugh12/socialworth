@@ -427,6 +427,7 @@ async function refreshMonitor(){
  try{
   const updated=await lookup(monitored.u)
   if(!monitored||updated.u.toLowerCase()!==monitored.u.toLowerCase())return
+  if(monitored.scope==='Connected X analytics'){monitorEvidence();$('#monitorTimestamp').textContent='Use Refresh X analytics to update your connected account.';return}
   if(updated.worth!=null||monitored.worth==null){Object.assign(monitored,updated);refresh()}
   else{$('#monitorTimestamp').textContent='Refresh unavailable · showing previous capture';return}
   monitorEvidence()
@@ -457,6 +458,61 @@ $('#closeMonitor').onclick=()=>$('#xMonitor').close()
 $('#xMonitor').onclose=()=>{clearInterval(monitorTimer);clearTimeout(timelineTimer);monitored=null;$('#xTimeline').replaceChildren()}
 let busy=false,auto
 const msg=$('#message'),link=$('#link')
+const connectButton=$('#connectX'),disconnectButton=$('#disconnectX'),connectionState=$('#connectionState'),connectDialog=$('#connectDialog'),connectFrame=$('#connectFrame'),connectLive=$('#connectLive'),connectProgress=$('#connectProgress')
+let xConnection={available:false,connected:false,handle:null},connectionAbort=null
+async function readXConnection(){
+ try{const r=await fetch('/api/x/connected-status',{cache:'no-store'});if(!r.ok)throw Error();xConnection=await r.json()}
+ catch{xConnection={available:false,connected:false,handle:null}}
+ connectButton.disabled=!xConnection.available||busy||Boolean(connectionAbort)
+ connectButton.querySelector('span').textContent=xConnection.connected?'Refresh X analytics':'Connect X'
+ disconnectButton.hidden=!xConnection.connected
+ connectionState.textContent=xConnection.connected?'Connected · @'+xConnection.handle:xConnection.available?'Get private creator analytics automatically.':'Hosted X connection is awaiting setup.'
+}
+function closeLiveConnection(){connectFrame.hidden=true;connectFrame.removeAttribute('src');connectLive.hidden=true;connectLive.removeAttribute('href')}
+function applyConnectedAccount(account){
+ if(!account||account.n!=='X'||account.scope!=='Connected X analytics'||!Number.isFinite(account.worth))throw Error('Connected analytics were unavailable.')
+ const index=accounts.findIndex(a=>a.u.toLowerCase()===account.u.toLowerCase())
+ if(index>=0)accounts[index]=account
+ else if(accounts.length<12)accounts.push(account)
+ else throw Error('Your card already has 12 profiles. Remove one and refresh X analytics.')
+ refresh();msg.textContent='X creator analytics captured. Your worth card is ready.'
+}
+connectButton.onclick=async()=>{
+ if(busy||connectionAbort||!xConnection.available)return
+ const existing=accounts.filter(a=>a.n==='X'),handle=xConnection.handle||(existing.length===1?existing[0].id:null)
+ const controller=new AbortController();connectionAbort=controller;connectButton.disabled=true;disconnectButton.disabled=true
+ clearTimeout(auto);connectProgress.textContent='Opening your private browser…';closeLiveConnection();connectDialog.showModal()
+ let completed=false
+ try{
+  const response=await fetch('/api/x/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle}),signal:controller.signal})
+  if(!response.ok){const error=await response.json();throw Error(error.error||'Connection unavailable.')}
+  const reader=response.body.getReader(),decoder=new TextDecoder();let buffer=''
+  function update(event){
+   if(event.type==='live'){
+    const u=new URL(event.url);if(u.protocol!=='https:'||!(u.hostname==='browserbase.com'||u.hostname.endsWith('.browserbase.com')))throw Error('Unexpected hosted browser address.')
+    connectFrame.src=u.href;connectFrame.hidden=false;connectLive.href=u.href;connectLive.hidden=false;connectProgress.textContent='Sign in to X in the browser below. Scanning starts as soon as analytics loads.'
+   }else if(event.type==='scanning'){closeLiveConnection();connectProgress.textContent='Reading 7-day and 3-month creator analytics…'}
+   else if(event.type==='result'){applyConnectedAccount(event.account);completed=true}
+   else if(event.type==='error')throw Error(event.message)
+  }
+  try{
+   while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split('\n');buffer=lines.pop();for(const line of lines)if(line)update(JSON.parse(line))}
+   if(buffer.trim())update(JSON.parse(buffer));if(!completed)throw Error('The browser closed before analytics was captured.')
+  }finally{reader.releaseLock()}
+  connectDialog.close()
+ }catch(error){if(!controller.signal.aborted){closeLiveConnection();connectProgress.textContent=error.message||'X connection failed. Try again.'}}
+ finally{controller.abort();connectionAbort=null;disconnectButton.disabled=false;await readXConnection();updateShare()}
+}
+$('#closeConnection').onclick=()=>connectDialog.close()
+connectDialog.onclose=()=>{connectionAbort?.abort();closeLiveConnection()}
+disconnectButton.onclick=async()=>{
+ if(connectionAbort)return
+ disconnectButton.disabled=true
+ try{const r=await fetch('/api/x/disconnect',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error((await r.json()).error||'Could not disconnect.');connectionState.textContent='X disconnected.'}
+ catch(error){msg.textContent=error.message}
+ finally{disconnectButton.disabled=false;await readXConnection()}
+}
+
 link.onpaste=e=>{
  const raw=e.clipboardData?.getData('text/plain')
  if(!raw||busy)return
@@ -497,7 +553,7 @@ $('#lookup').onsubmit=async e=>{
  if(row.status==='rejected'){errors++;continue}
  const next=row.value
  const at=accounts.findIndex(a=>a.u.toLowerCase()===next.u.toLowerCase())
- if(at>=0){if(next.worth!=null||accounts[at].worth==null)accounts[at]=next;duplicate++}
+ if(at>=0){if(accounts[at].scope!=='Connected X analytics'&&(next.worth!=null||accounts[at].worth==null))accounts[at]=next;duplicate++}
  else if(accounts.length<12){accounts.push(next);added++}
  else extra++
  }
@@ -862,4 +918,4 @@ function people(){
 }
 
 
-visualEffects();state();if(guest){showShared()}else{people();suggest();direct();selected=portraitIndex;rail();draw(.48);const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
+visualEffects();state();if(guest){showShared()}else{readXConnection();people();suggest();direct();selected=portraitIndex;rail();draw(.48);const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)

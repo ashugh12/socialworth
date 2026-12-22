@@ -1,3 +1,4 @@
+import {connectedX} from './creator/connected-x.js'
 import {portfolioInsights} from './creator/agent-insights.js'
 const DAY=86400000, RETRY=6*3600000
 const supported=['X','GitHub','GitLab','Bluesky','Mastodon','DEV Community','LinkedIn','YouTube','Threads','Reddit','Instagram','TikTok']
@@ -468,6 +469,7 @@ async function socialFilmImage(request){
 export default {
  async fetch(request,env){
   const path=new URL(request.url).pathname
+  if(['/api/x/connect','/api/x/connected-status','/api/x/disconnect'].includes(path)){try{return await connectedX(request,env,rankMetric)}catch{return json({error:'The hosted X connection is temporarily unavailable.'},503)}}
   if(path==='/mcp')return handleMcp(request)
   if(path==='/api/agent/analyze'){
    if(request.method!=='POST')return json({},405)

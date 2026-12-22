@@ -103,3 +103,11 @@ The open-source edition uses generated backgrounds and a same-origin leaderboard
 ## License
 
 [MIT](LICENSE) for Socialworth code. Bundled Lucide, Simple Icons, font, word vector and Tesseract assets retain their own licenses in web, web/fonts and web/ocr. Platform marks belong to their respective owners.
+
+### Connected X creator analytics
+
+The optional hosted connector opens an isolated Browserbase session and signs the creator in through its provider-hosted Live View. Once X's account analytics is visible and the account handle matches, it selects the seven-day range, reads impressions and engagement, scrolls the analytics overview, and attempts the three-month range. The card uses the existing screenshot-based sponsorship estimate. X may abbreviate totals and the three-month range may be unavailable. Provider hosting and sign-in availability need to be verified on the deployed host.
+
+For the creator Worker, apply `creator/0001_x_connections.sql` after `creator/0000_cards.sql`. Set `X_BROWSERBASE_API_KEY` as a server-side secret and `X_BROWSERBASE_ENABLED=true` only after configuring a free Browserbase project and verifying its live sign-in. No provider key, private analytics or browser profile should be committed. A random HttpOnly device cookie associates the visitor with their isolated provider context, and the disconnect action deletes it. The connector disables provider session recording and logging, never reads credential fields or X cookies, and does not publish private analytics in shared cards. The pilot reserves five minutes per scan and caps reservations to one browser hour per calendar month. This is a limited free pilot, not unlimited capacity. Browser sessions are released after each scan.
+
+Test with `node scripts/build-worker.mjs --creator --local-metrics` and `node scripts/test-connected-x.mjs` on Node 22 or later. The test simulates the browser provider and checks streaming, identity parsing, the valuation, private session ownership and disconnect; a real hosted sign-in remains a separate verification step.
