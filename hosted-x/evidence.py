@@ -18,6 +18,7 @@ from freefall.types import DisplayGeometry
 WIDTH, HEIGHT = 1280, 900
 HANDLE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 STATUS = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/(\d+)$")
+PUBLIC_HOSTS = ('x.com', 'twitter.com', 'www.x.com', 'www.twitter.com')
 
 
 def parse_handle(value):
@@ -50,7 +51,7 @@ def visible_counter(article, selector):
 
 def visible_posts(page, handle, cutoff):
     rows, oldest = [], None
-    for article in page.locator('article[data-testid="tweet"]').all():
+    for article in page.locator('article').all():
         if not article.is_visible():
             continue
         clock = article.locator('time').first
@@ -58,7 +59,10 @@ def visible_posts(page, handle, cutoff):
             continue
         link = clock.locator('xpath=ancestor::a[1]')
         href = link.get_attribute('href') if link.count() else None
-        match = STATUS.fullmatch(href or '')
+        url = urlparse(href or '')
+        if url.netloc and url.netloc not in PUBLIC_HOSTS:
+            continue
+        match = STATUS.fullmatch(url.path)
         if not match or match[1].lower() != handle.lower():
             continue
         try:
@@ -98,11 +102,23 @@ def agent_reach_public(handle):
         return {'status': 'unavailable', 'matchedPostLinks': []}
 
 
+def public_embed(page, handle, cutoff):
+    # The first-party, documented X timeline widget is a separate public surface.
+    page.set_content(f'<a class="twitter-timeline" data-height="760" href="https://twitter.com/{handle}">Public timeline</a><script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>', wait_until='domcontentloaded', timeout=10000)
+    page.wait_for_timeout(7000)
+    for child in page.frames:
+        if urlparse(child.url).hostname in ('platform.twitter.com', 'syndication.twitter.com', 'platform.x.com', 'syndication.x.com'):
+            rows, oldest = visible_posts(child, handle, cutoff)
+            return rows, oldest, 'public widget rendered' if rows else 'widget frame without visible authored posts'
+    return [], None, 'public widget unavailable'
+
+
 def browser_evidence(handle):
     cutoff = datetime.now(timezone.utc) - timedelta(days=7)
     collected = {}; frames = 0; oldest = None; audience = None; screen_check = None
     first_frame = None
     access = 'public page not confirmed'
+    embed_access = 'not needed'
     # Xvfb has a dedicated empty display and a fresh profile for every request.
     display = ':97'
     xvfb = subprocess.Popen(['Xvfb', display, '-screen', '0', f'{WIDTH}x{HEIGHT}x24', '-nolisten', 'tcp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -124,7 +140,7 @@ def browser_evidence(handle):
                     page.goto('https://x.com/' + handle, wait_until='domcontentloaded', timeout=22000)
                 except Exception:
                     pass
-                page.wait_for_timeout(2500)
+                page.wait_for_timeout(5500)
                 # Only the remote, disposable display is captured. Freefall handles capture and changed-frame selection.
                 for index in range(8):
                     frame = capture.grab(geometry, WIDTH)
@@ -135,8 +151,8 @@ def browser_evidence(handle):
                             first_frame = frame.copy()
                     if index == 0:
                         try:
-                            screen_text = pytesseract.image_to_string(frame, timeout=8).lower()
-                            screen_check = 'handle visible' if handle.lower() in screen_text else 'handle not verified by OCR'
+                            screen_text = pytesseract.image_to_string(frame.crop((0, 115, WIDTH, HEIGHT)), timeout=8).lower()
+                            screen_check = 'handle visible in page area' if re.search(r'(?<!\w)' + re.escape(handle.lower()) + r'(?!\w)', screen_text) else 'page identity not verified by OCR'
                         except Exception:
                             screen_check = 'OCR unavailable'
                     rows, date = visible_posts(page, handle, cutoff)
@@ -166,6 +182,21 @@ def browser_evidence(handle):
                         break
                     page.mouse.wheel(0, 780)
                     page.wait_for_timeout(1100)
+                if not any(any(row[key] is not None for key in ('likes', 'replies', 'reposts', 'views')) for row in collected.values()):
+                    try:
+                        rows, date, embed_access = public_embed(page, handle, cutoff)
+                        for row in rows:
+                            collected[row['id']] = row
+                        if date:
+                            oldest = min(oldest, date) if oldest else date
+                        frame = capture.grab(geometry, WIDTH)
+                        keep, _, _ = gate.check(frame, time.monotonic())
+                        if keep:
+                            frames += 1
+                            if rows:
+                                first_frame = frame.copy()
+                    except Exception as error:
+                        embed_access = 'public widget failed: ' + type(error).__name__
             finally:
                 browser.close()
     finally:
@@ -179,7 +210,7 @@ def browser_evidence(handle):
     rows = sorted(collected.values(), key=lambda row: row['at'], reverse=True)
     totals = {key: sum(row[key] for row in rows if row[key] is not None) if any(row[key] is not None for row in rows) else None for key in ('likes','replies','reposts','views')}
     complete = [row for row in rows if any(row[key] is not None for key in totals)]
-    return {'status':'observed' if complete else 'unavailable','handle':handle,'followers':audience,'posts':len(rows) if rows else None,'metrics':totals,'coverage':'captured timeline spans seven days' if oldest and oldest < cutoff else 'partial visible public sample','postEvidence':rows[:6],'capturedFrames':frames,'access':access,'freefall':{'capture':'MSSBackend and ChangeGate','screenIdentity':screen_check}}, first_frame
+    return {'status':'observed' if complete else 'unavailable','handle':handle,'followers':audience,'posts':len(rows) if rows else None,'metrics':totals,'coverage':'captured timeline spans seven days' if oldest and oldest < cutoff else 'partial visible public sample','postEvidence':rows[:6],'capturedFrames':frames,'access':access,'embedAccess':embed_access,'freefall':{'capture':'MSSBackend and ChangeGate','screenIdentity':screen_check}}, first_frame
 
 
 def analyze_x(value):
