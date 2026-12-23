@@ -159,4 +159,4 @@ Multi-platform cards count the leading estimate in full and add 25% of the rest,
 
 ## Interface components
 
-The homepage film gallery uses [Embla Carousel](https://www.embla-carousel.com/), version 8.6.0, under the MIT license in `creator/vendor/EMBLA-LICENSE.txt`. The responsive paper surfaces, card tilt and interaction styles are original CSS, informed by [Happy Hues](https://www.happyhues.co/) and the motion examples at [Osmo Supply](https://www.osmo.supply/).
+The homepage film gallery uses a responsive CSS grid with individually cropped illustrations. The paper surfaces, card tilt and interaction styles are original CSS, informed by [Happy Hues](https://www.happyhues.co/) and the motion examples at [Osmo Supply](https://www.osmo.supply/).

@@ -17,8 +17,8 @@ for(const [name,icon,available] of platforms){
  const arrow=document.createElement('b');arrow.textContent=available?'↗':'·';arrow.setAttribute('aria-hidden','true');item.append(arrow);grid.append(item)
 }
 const studies=[
- ['Cristiano Ronaldo','ronaldo'],['Lionel Messi','messi'],['Taylor Swift','swift'],
- ['Elon Musk','musk'],['MrBeast','mrbeast'],['Virat Kohli','kohli']
+ ['Cristiano Ronaldo','ronaldo','Football'],['Lionel Messi','messi','Football'],['Taylor Swift','swift','Music'],
+ ['Elon Musk','musk','Technology'],['MrBeast','mrbeast','Creators'],['Virat Kohli','kohli','Cricket']
 ]
 const studyGrid=document.querySelector('#inspirationGrid'),dialog=document.querySelector('#studyDialog'),video=document.querySelector('#studyVideo')
 let currentStudy=0
@@ -32,25 +32,15 @@ function playStudy(index){
  if(!dialog.open)dialog.showModal()
  video.play().catch(()=>{})
 }
-studies.forEach(([name],index)=>{
- const button=document.createElement('button'),poster=document.createElement('span'),meta=document.createElement('span'),title=document.createElement('strong'),tag=document.createElement('small'),play=document.createElement('b')
- button.type='button';button.className='studyTile';button.setAttribute('aria-label','Play '+name+' inspiration film')
- poster.className='studyPoster';poster.style.backgroundPosition=(index%3)*50+'% '+Math.floor(index/3)*100+'%'
- play.textContent='▶';play.setAttribute('aria-hidden','true');poster.append(play)
- title.textContent=name;tag.textContent='X · Film study';meta.append(title,tag)
- button.append(poster,meta);button.onclick=()=>playStudy(index);studyGrid.append(button)
+studies.forEach(([name,slug,category],index)=>{
+ const button=document.createElement('button'),image=document.createElement('img'),shade=document.createElement('span'),meta=document.createElement('span'),title=document.createElement('strong'),tag=document.createElement('small'),play=document.createElement('span')
+ button.type='button';button.className='studyTile'+(index===0?' featuredStudy':'');button.setAttribute('aria-label','Play '+name+' inspiration film')
+ image.className='studyArt';image.src='/art/studies/'+slug+'.jpg';image.alt='';image.loading=index===0?'eager':'lazy';image.decoding='async'
+ shade.className='studyShade';shade.setAttribute('aria-hidden','true')
+ meta.className='studyMeta';title.textContent=name;tag.textContent=index===0?'Featured · '+category:category;meta.append(tag,title)
+ play.className='studyPlay';play.textContent='▶';play.setAttribute('aria-hidden','true')
+ button.append(image,shade,meta,play);button.onclick=()=>playStudy(index);studyGrid.append(button)
 })
-// Embla adds touch and pointer dragging while keeping the gallery usable
-// as a CSS grid if the optional module cannot load.
-const gallery=document.querySelector('.inspirationViewport'),galleryPrev=document.querySelector('#galleryPrev'),galleryNext=document.querySelector('#galleryNext')
-import('./vendor/embla-carousel.js').then(({default:EmblaCarousel})=>{
- gallery.classList.add('emblaReady')
- const api=EmblaCarousel(gallery,{align:'start',containScroll:'trimSnaps',duration:25})
- function update(){galleryPrev.disabled=!api.canScrollPrev();galleryNext.disabled=!api.canScrollNext()}
- galleryPrev.onclick=()=>api.scrollPrev();galleryNext.onclick=()=>api.scrollNext()
- api.on('select',update).on('reInit',update);update()
- document.querySelector('.galleryControls').classList.add('ready')
-}).catch(()=>gallery.classList.remove('emblaReady'))
 document.querySelector('#closeStudy').onclick=()=>dialog.close()
 document.querySelector('#prevStudy').onclick=()=>playStudy(currentStudy-1)
 document.querySelector('#nextStudy').onclick=()=>playStudy(currentStudy+1)

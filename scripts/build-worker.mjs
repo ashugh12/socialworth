@@ -33,7 +33,7 @@ if(cards){
  const require=createRequire(import.meta.url),coreDir=path.dirname(require.resolve('@ffmpeg/core'))
  await fs.mkdir(dest+'/client/ffmpeg',{recursive:true})
  for(const name of ['ffmpeg-core.js','ffmpeg-core.wasm'])await fs.copyFile(path.join(coreDir,name),dest+'/client/ffmpeg/'+name)
- for(const name of ['art','licenses','vendor'])await fs.cp('creator/'+name,dest+'/client/'+name,{recursive:true})
+ for(const name of ['art','licenses'])await fs.cp('creator/'+name,dest+'/client/'+name,{recursive:true})
  await build({entryPoints:['creator/generator-source.js'],bundle:true,format:'esm',platform:'browser',minify:true,outfile:dest+'/client/generator.js'})
 }
 
