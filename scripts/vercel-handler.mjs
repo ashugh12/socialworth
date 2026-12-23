@@ -11,6 +11,10 @@ export default async function handler(req,res){
  try{
   const origin='https://'+req.headers.host
   const url=new URL(req.url,origin)
+  if(url.pathname==='/api'){
+   const page=url.searchParams.get('__sw_page')
+   if(page==='my-analytics'||page==='visitor-console')url.pathname='/'+page
+  }
   if(url.pathname==='/api/mcp')url.pathname='/mcp'
   const path=url.pathname
   if(await handleVisitors(req,res,path))return
