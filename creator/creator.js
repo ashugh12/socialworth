@@ -42,7 +42,7 @@ let back=false,model={id:'midnight',worth:1280,scope:'Sample'},style=0,shift=0,d
 const styles=['Ronin','Nova']
 let artworkVersion=2,portraitIndex=0,generated=false
 const generatedImage=new Image();let generatedKey=''
-const sheets=Array.from({length:6},(_,i)=>{const img=new Image();img.src=i===5?'art/tech-icons.jpg':'art/collection-'+i+'.jpg';return img})
+const sheets=Array.from({length:7},(_,i)=>{const img=new Image();img.src=i===6?'art/celebrity-icons.png':i===5?'art/tech-icons.jpg':'art/collection-'+i+'.jpg';return img})
 const assets=['ronin.jpg','nova.jpg','brand/mark.svg'].map(src=>{const img=new Image();img.src=src;return img})
 const iconName=n=>n==='DEV Community'?'devdotto':n.toLowerCase()
 const money=v=>v==null?'—':v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(v)?0:2})
@@ -1103,7 +1103,10 @@ startPresence()
 
 
 state();if(guest){visualEffects();showShared()}else{
- const restored=restoreCreatorDraft();suggest();if(!restored&&!promptBox.value)promptBox.value='Steve Jobs';visualEffects()
+ const restored=restoreCreatorDraft();suggest();if(!restored&&!promptBox.value)promptBox.value='Steve Jobs'
+ const requestedStyle=new URLSearchParams(location.search).get('style')
+ if(requestedStyle&&portraits.some(p=>p.name===requestedStyle)){promptBox.value=requestedStyle;artworkVersion=2;variation=0}
+ visualEffects()
  if(restored&&accounts.length){refresh();msg.textContent=''}else{direct()}
  selected=portraitIndex;rail();draw(.48)
  const hasFreshCapture=location.hash.startsWith('#freefall=');importFreefallCapture()

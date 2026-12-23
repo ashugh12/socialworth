@@ -6,7 +6,7 @@
 <div class="homeShell">
 <header class="homeHeader">
  <a class="homeBrand" href="/"><img src="/brand/mark.svg" alt="" width="38" height="38">Socialworth</a>
- <nav><a href="#platforms">Platforms</a><a href="https://socialworth-leaderboard.dotingferry32.chatgpt.site/" target="_blank" rel="noopener noreferrer">Leaderboard ↗</a></nav>
+ <nav><a href="#inspirations">Inspiration</a><a href="#platforms">Platforms</a><a href="https://socialworth-leaderboard.dotingferry32.chatgpt.site/" target="_blank" rel="noopener noreferrer">Leaderboard ↗</a></nav>
  <div class="livePill" title="Distinct browsers active in the past two minutes"><i></i><span id="liveCount">—</span> <span>live</span></div>
 </header>
 <main class="homeMain">
@@ -29,6 +29,16 @@
    <div class="artCaption"><span>01 / 02</span><span>Card studio</span></div>
   </div>
  </section>
+ <section class="inspirationSection" id="inspirations">
+  <div class="platformHeading"><div><div class="homeEyebrow">CARD FILM STUDIES</div><h2>Explore inspirations</h2></div><p>Play a short film, then make the style yours.</p></div>
+  <div id="inspirationGrid" class="inspirationGrid"></div>
+  <p class="studyNote">Original illustrated design studies. These previews do not represent real worth or endorsement.</p>
+ </section>
+ <dialog id="studyDialog" aria-labelledby="studyTitle">
+  <div class="studyHead"><div><small>FILM STUDY</small><h2 id="studyTitle"></h2></div><button id="closeStudy" type="button" aria-label="Close film">×</button></div>
+  <video id="studyVideo" controls playsinline preload="none"></video>
+  <div class="studyActions"><button id="prevStudy" type="button" aria-label="Previous film">←</button><button id="nextStudy" type="button" aria-label="Next film">→</button><a id="useStudy" class="heroCta" href="/?create=x">Use this style ↗</a></div>
+ </dialog>
  <section class="platformSection" id="platforms">
   <div class="platformHeading"><div><div class="homeEyebrow">SUPPORTED NETWORKS</div><h2>Choose a platform</h2></div><p>Available platforms are ready to create.</p></div>
   <div id="platformGrid" class="platformGrid"></div>

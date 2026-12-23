@@ -16,7 +16,7 @@ const server=createServer(async(req,res)=>{
   const file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname))
   if(!file.startsWith(root+path.sep))throw Error()
   const ext=path.extname(file)
-  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.wasm':'application/wasm','.jpg':'image/jpeg','.woff2':'font/woff2'})[ext]||'application/octet-stream')
+  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.mp4':'video/mp4','.woff2':'font/woff2'})[ext]||'application/octet-stream')
   res.end(await fs.readFile(file))
  }catch{res.statusCode=404;res.end()}
 })
@@ -33,7 +33,7 @@ try{
  let seq=0;const pending=new Map(),errors=[]
  ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(pending.has(m.id)){const {ok,no}=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}}
  const send=(method,params={})=>new Promise((ok,no)=>{const id=++seq;pending.set(id,{ok,no});ws.send(JSON.stringify({id,method,params}))})
- const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
+ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
  await send('Runtime.enable');await send('Page.enable')
 
  for(const [width,height,mobile] of [[1440,900,false],[390,844,true]]){
@@ -44,9 +44,25 @@ try{
   assert(home.home&&home.live==='7'&&home.available===2&&home.masked===10&&home.cta==='/?create=x'&&home.width===width)
   const shot=await send('Page.captureScreenshot',{format:'png'})
   await fs.writeFile('/private/tmp/socialworth-home-'+width+'.png',Buffer.from(shot.data,'base64'))
-  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?create=x'})
+  await evaluate("document.querySelector('#inspirations').scrollIntoView()")
+  await new Promise(ok=>setTimeout(ok,400))
+  const gallery=await send('Page.captureScreenshot',{format:'png'})
+  await fs.writeFile('/private/tmp/socialworth-gallery-'+width+'.png',Buffer.from(gallery.data,'base64'))
+  const film=await evaluate(`(async()=>{
+   const cards=[...document.querySelectorAll('.studyTile')];cards[0].click()
+   const v=document.querySelector('#studyVideo')
+   for(let i=0;i<70&&(!v.videoWidth||v.currentTime===0);i++)await new Promise(r=>setTimeout(r,100))
+   const first={width:v.videoWidth,playing:!v.paused,title:document.querySelector('#studyTitle').textContent}
+   document.querySelector('#nextStudy').click()
+   const next=document.querySelector('#studyTitle').textContent,href=document.querySelector('#useStudy').getAttribute('href')
+   document.querySelector('#closeStudy').click()
+   return {count:cards.length,first,next,href,closed:!document.querySelector('#studyDialog').open}
+  })()`)
+  assert(film.count===6&&film.first.width===480&&film.first.playing&&film.next==='Lionel Messi'&&film.href.includes('style=Lionel+Messi')&&film.closed)
+  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?create=x&style=Lionel+Messi'})
   await new Promise(ok=>setTimeout(ok,1200))
   assert(await evaluate("document.querySelector('#connectDialog').open"))
+  assert.equal(await evaluate("document.querySelector('#inspiration').value"),'Lionel Messi')
   console.log('Home',width,home)
  }
  assert.deepEqual(errors,[])

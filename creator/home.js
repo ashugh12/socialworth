@@ -16,6 +16,39 @@ for(const [name,icon,available] of platforms){
  text.append(title,status);item.append(img,text)
  const arrow=document.createElement('b');arrow.textContent=available?'↗':'·';arrow.setAttribute('aria-hidden','true');item.append(arrow);grid.append(item)
 }
+const studies=[
+ ['Cristiano Ronaldo','ronaldo'],['Lionel Messi','messi'],['Taylor Swift','swift'],
+ ['Elon Musk','musk'],['MrBeast','mrbeast'],['Virat Kohli','kohli']
+]
+const studyGrid=document.querySelector('#inspirationGrid'),dialog=document.querySelector('#studyDialog'),video=document.querySelector('#studyVideo')
+let currentStudy=0
+function playStudy(index){
+ currentStudy=(index+studies.length)%studies.length
+ const [name,slug]=studies[currentStudy]
+ document.querySelector('#studyTitle').textContent=name
+ const url=new URLSearchParams({create:'x',style:name})
+ document.querySelector('#useStudy').href='/?'+url
+ video.src='/art/films/'+slug+'.mp4'
+ if(!dialog.open)dialog.showModal()
+ video.play().catch(()=>{})
+}
+studies.forEach(([name],index)=>{
+ const button=document.createElement('button'),poster=document.createElement('span'),meta=document.createElement('span'),title=document.createElement('strong'),tag=document.createElement('small'),play=document.createElement('b')
+ button.type='button';button.className='studyTile';button.setAttribute('aria-label','Play '+name+' inspiration film')
+ poster.className='studyPoster';poster.style.backgroundPosition=(index%3)*50+'% '+Math.floor(index/3)*100+'%'
+ play.textContent='▶';play.setAttribute('aria-hidden','true');poster.append(play)
+ title.textContent=name;tag.textContent='X · Film study';meta.append(title,tag)
+ button.append(poster,meta);button.onclick=()=>playStudy(index);studyGrid.append(button)
+})
+document.querySelector('#closeStudy').onclick=()=>dialog.close()
+document.querySelector('#prevStudy').onclick=()=>playStudy(currentStudy-1)
+document.querySelector('#nextStudy').onclick=()=>playStudy(currentStudy+1)
+dialog.addEventListener('keydown',e=>{
+ if(e.target===video)return
+ if(e.key==='ArrowLeft'){e.preventDefault();playStudy(currentStudy-1)}
+ if(e.key==='ArrowRight'){e.preventDefault();playStudy(currentStudy+1)}
+})
+dialog.addEventListener('close',()=>{video.pause();video.removeAttribute('src');video.load()})
 startPresence()
 const live=document.querySelector('#liveCount')
 async function updateLive(){

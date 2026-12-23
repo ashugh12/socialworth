@@ -10,6 +10,8 @@ export const portraits=collections.flatMap(([group,names,tags],sheet)=>names.spl
 // Original generated editorial likenesses, separate from the illustrated library.
 const techIcons=[['Steve Jobs','design product apple founder entrepreneur'],['Ada Lovelace','mathematics computing programming algorithm'],['Alan Turing','computer science mathematics cryptography ai'],['Grace Hopper','compiler programming software engineering'],['Tim Berners-Lee','web internet network inventor'],['Linus Torvalds','linux git kernel open source github coding developer']]
 portraits.push(...techIcons.map(([name,tags],tile)=>({name,group:'Tech icons',tags:'technology tech pioneer engineer '+tags,sheet:5,tile,cols:3,rows:2,src:'art/tech-icons.jpg'})))
+const celebrityStyles=[['Cristiano Ronaldo','football sports athlete emerald'],['Lionel Messi','football sports athlete blue'],['Taylor Swift','music pop singer lavender'],['Elon Musk','technology space founder electric'],['MrBeast','creator video digital teal'],['Virat Kohli','cricket sports athlete amber']]
+portraits.push(...celebrityStyles.map(([name,tags],tile)=>({name,group:'Celebrity studies',tags:'editorial inspiration '+tags,sheet:6,tile,cols:3,rows:2,src:'art/celebrity-icons.png'})))
 const groups={
  arena:['Football striker','Sprinter','Basketball athlete','Futuristic athlete'],
  neon:['Cyberpunk hacker','Coder','Android','Electric street racer','Neon graffiti artist'],
