@@ -3,6 +3,7 @@ import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate} from './browser-x.j
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
+import {drawCinemaCard} from './cinema-camera.js'
 import {toMp4,shareDestinations} from './mp4-export.js'
 import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
@@ -139,7 +140,7 @@ function beginSocial(account){
 }
 
 
-function cardSeconds(){return accounts.length>6?12:accounts.length>3?9:7}
+function cardSeconds(){return accounts.length>6?17:accounts.length>3?14:11}
 function filmSeconds(){return Math.ceil(cardSeconds()+socialSeconds()+(techAccount()?7:0))}
 function direct(){
  const p=promptBox.value.trim().toLowerCase()
@@ -274,11 +275,7 @@ function angleAt(t){
  const ease=x=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,x)))
  return Math.PI*(ease((t-.18)/.18)+ease((t-.67)/.18))
 }
-function scene(c,i,t,motion){
- const angle=angleAt(t),s=Math.sin(angle),cos=Math.cos(angle)
- const a=Math.abs(cos),side=cos<0?-1:1
- const scale=(.935+.012*Math.sin(t*Math.PI*2))*(1-360/cardPerspective*Math.abs(s))
- if(c===ctx)frameState={side,scale,edge:side*s,a}
+function backdrop(c,t,motion){
  const bg=c.createRadialGradient(360,600,20,360,600,760)
  bg.addColorStop(0,'hsl('+Math.round(direction.h||254)+' 62% 30%)');bg.addColorStop(1,'#050408')
  c.fillStyle=bg;c.fillRect(0,0,720,1280)
@@ -297,6 +294,14 @@ function scene(c,i,t,motion){
    }c.restore()
   }
  }
+
+}
+function scene(c,i,t,motion){
+ const angle=angleAt(t),s=Math.sin(angle),cos=Math.cos(angle)
+ const a=Math.abs(cos),side=cos<0?-1:1
+ const scale=(.935+.012*Math.sin(t*Math.PI*2))*(1-360/cardPerspective*Math.abs(s))
+ if(c===ctx)frameState={side,scale,edge:side*s,a}
+ backdrop(c,t,motion)
 
  painter.clearRect(0,0,720,1280);painter.save()
  painter.beginPath();painter.roundRect(0,0,720,1280,52);painter.clip()
@@ -734,18 +739,23 @@ $('#record').onclick=async()=>{
  })
  const g=out.getContext('2d')
  function render(t){
- const elapsed=t*seconds
- if(techData&&elapsed<intro)developerShot(g,techData,xAccount,elapsed,logos.github)
- else{
-  const ct=Math.max(0,Math.min(1,(elapsed-intro)/(seconds-intro)))
-  const socialSpan=socialStages.length*5,tCard=elapsed-intro
-  const first=(seconds-intro-socialSpan)/2
-  if(socialStages.length&&tCard>=first&&tCard<first+socialSpan){
+  const elapsed=t*seconds
+  if(techData&&elapsed<intro){developerShot(g,techData,xAccount,elapsed,logos.github);return}
+  const usedIntro=techData?intro:0
+  const tCard=Math.max(0,elapsed-usedIntro),socialSpan=socialStages.length*5
+  const cardSpan=seconds-usedIntro-socialSpan,first=socialSpan?cardSpan*.62:cardSpan
+  if(socialSpan&&tCard>=first&&tCard<first+socialSpan){
    const pos=(tCard-first)/5,index=Math.min(socialStages.length-1,Math.floor(pos)),stage=socialStages[index]
-   scene(socialCtx,style,ct,s.motion)
+   scene(socialCtx,style,Math.min(.62,first/cardSpan),s.motion)
    drawSocialFrame(g,socialCard,stage,pos-index,logos[iconName(stage.account.n)])
-  }else scene(g,style,ct,s.motion)
- }
+   return
+  }
+  const ct=!socialSpan ? tCard/cardSpan : tCard<first ? .62*tCard/first : .62+.38*(tCard-first-socialSpan)/(cardSpan-first)
+  drawCinemaCard(g,Math.max(0,Math.min(1,ct)),{
+   texture,paintBackdrop:(c,t)=>backdrop(c,t,s.motion),
+   paintFace:(c,t,reverse)=>face(c,t,reverse,s.motion),
+   hue:direction.h||260
+  })
  }
  render(0)
  rec.start();const start=performance.now()

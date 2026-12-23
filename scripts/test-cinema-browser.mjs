@@ -1,0 +1,89 @@
+import {createServer} from 'node:http'
+import {spawn} from 'node:child_process'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+const root=path.resolve('dist-creator/client'),profile=await fs.mkdtemp(path.join(os.tmpdir(),'sw-studio-'))
+const server=createServer(async(req,res)=>{
+ try{
+  const url=new URL(req.url,'http://localhost')
+  if(url.pathname==='/api/pulse'){res.end('{"ok":true}');return}
+  if(url.pathname==='/api/card'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({id:'example',n:'GitLab',u:'https://gitlab.com/example',worth:25,scope:'Public API',summary:{}}));return}
+  if(url.pathname.startsWith('/api/')){res.statusCode=404;res.end('{}');return}
+  const file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname))
+  if(!file.startsWith(root+path.sep))throw Error()
+  const ext=path.extname(file)
+  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.wasm':'application/wasm','.jpg':'image/jpeg','.woff2':'font/woff2'})[ext]||'application/octet-stream')
+  res.end(await fs.readFile(file))
+ }catch{res.statusCode=404;res.end()}
+})
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+const chrome=spawn(process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-gpu','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'})
+let ws
+try{
+ let port
+ for(let i=0;i<100;i++){try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);break}catch{await new Promise(ok=>setTimeout(ok,150))}}
+ if(!port)throw Error('Chrome did not start')
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
+ ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl)
+ await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no})
+ let seq=0;const pending=new Map(),errors=[]
+ ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(pending.has(m.id)){const {ok,no}=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}}
+ const send=(method,params={})=>new Promise((ok,no)=>{const id=++seq;pending.set(id,{ok,no});ws.send(JSON.stringify({id,method,params}))})
+ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
+ await send('Runtime.enable');await send('Page.enable')
+
+ await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
+ await new Promise(ok=>setTimeout(ok,1800))
+ const shots=await evaluate(`(async()=>{
+  const {drawCinemaCard,cameraShot,projectPoint}=await import('/cinema-camera.js')
+  const sheet=document.createElement('canvas');sheet.width=1080;sheet.height=320
+  const sc=sheet.getContext('2d'),c=document.createElement('canvas'),tex=document.createElement('canvas')
+  c.width=720;c.height=1280;tex.width=720;tex.height=1280
+  const g=c.getContext('2d'),times=[.08,.26,.44,.60,.75,.94],names=[]
+  for(let i=0;i<times.length;i++){
+   const t=times[i];names.push(cameraShot(t).name)
+   drawCinemaCard(g,t,{texture:tex,hue:265,paintBackdrop:(ctx)=>{ctx.fillStyle='#241747';ctx.fillRect(0,0,720,1280)},paintFace:(ctx,_,back)=>{
+    const grad=ctx.createLinearGradient(0,0,720,1280);grad.addColorStop(0,back?'#1459a0':'#bd4be4');grad.addColorStop(1,'#11182f');ctx.fillStyle=grad;ctx.fillRect(0,0,720,1280)
+    ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 68px sans-serif';ctx.fillText(back?'PLATFORMS':'$12,480',360,640)
+   }})
+   sc.drawImage(c,i*180,0,180,320)
+   const p=projectPoint([100,100,8],cameraShot(t));if(!p.every(Number.isFinite))throw Error('Invalid projection')
+  }
+  return {names,png:sheet.toDataURL()}
+ })()`)
+ assert.deepEqual(shots.names,['Reveal','Track','Turn','Reverse','Detail','Hero'])
+ await fs.writeFile('/private/tmp/socialworth-cinema-shots.png',Buffer.from(shots.png.split(',')[1],'base64'))
+ const setup=await evaluate(`(async()=>{
+  document.querySelector('#link').value='https://gitlab.com/example'
+  document.querySelector('#lookup').requestSubmit()
+  for(let i=0;i<80&&document.querySelector('#record').disabled;i++)await new Promise(r=>setTimeout(r,100))
+  document.querySelector('#sound').checked=false
+  if(document.querySelector('#record').disabled)throw Error('Record unavailable')
+  document.querySelector('#record').click();return true
+ })()`)
+ assert(setup)
+ const video=await evaluate(`(async()=>{
+  for(let i=0;i<900&&document.querySelector('#ready').hidden;i++)await new Promise(r=>setTimeout(r,200))
+  const v=document.querySelector('#player video'),progress=document.querySelector('#progress')?.textContent
+  if(!v)return {ready:false,progress,body:document.querySelector('dialog[open]')?.innerText}
+  for(let i=0;i<100&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,100))
+  const blob=await (await fetch(v.src)).blob(),bytes=new Uint8Array(await blob.slice(0,16).arrayBuffer())
+  return {ready:true,type:blob.type,bytes:blob.size,header:String.fromCharCode(...bytes),duration:Number.isFinite(v.duration)?v.duration:null,width:v.videoWidth,height:v.videoHeight}
+ })()`)
+ console.log('Cinema export',video)
+ assert(video.ready&&video.type==='video/mp4'&&video.header.includes('ftyp')&&video.bytes>10000&&video.width===720&&video.height===1280)
+ const frames=await evaluate(`(async()=>{
+  const v=document.querySelector('#player video');v.pause()
+  const sheet=document.createElement('canvas');sheet.width=1080;sheet.height=320
+  const ctx=sheet.getContext('2d')
+  for(const [i,p] of [.08,.26,.44,.60,.75,.94].entries()){
+   await new Promise((ok,no)=>{v.onseeked=ok;v.onerror=no;v.currentTime=v.duration*p})
+   ctx.drawImage(v,i*180,0,180,320)
+  }
+  return sheet.toDataURL()
+ })()`)
+ await fs.writeFile('/private/tmp/socialworth-cinema-export.png',Buffer.from(frames.split(',')[1],'base64'))
+ assert.deepEqual(errors,[])
+}finally{ws?.close();chrome.kill();server.close();await new Promise(ok=>setTimeout(ok,500));await fs.rm(profile,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}
