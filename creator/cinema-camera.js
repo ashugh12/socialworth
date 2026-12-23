@@ -26,6 +26,26 @@ export function projectPoint(point,shot,scale=shot.scale){
  const f=2200/(2200-z2*scale)
  return [360+shot.x+x3*scale*f,640+shot.y+y3*scale*f,z2*scale]
 }
+// Map a pointer back onto the same projected mesh used to draw the card.
+export function cinemaCoordinates(shot,x,y){
+ const side=shot.reverse?-1:1
+ const vertex=(u,v)=>projectPoint([side*(u-360),v-640,side*12],shot,shot.scale)
+ function hit(src,dst){
+  const [[ax,ay],[bx,by],[cx,cy]]=dst
+  const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy)
+  if(Math.abs(den)<.01)return null
+  const a=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den
+  const b=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,c=1-a-b
+  if(a<0||b<0||c<0)return null
+  return [a*src[0][0]+b*src[1][0]+c*src[2][0],a*src[0][1]+b*src[1][1]+c*src[2][1]]
+ }
+ for(let j=0;j<8;j++)for(let i=0;i<5;i++){
+  const u=i*144,v=j*160,src=[[u,v],[u+144,v],[u+144,v+160],[u,v+160]],dst=src.map(p=>vertex(...p))
+  const found=hit([src[0],src[1],src[2]],[dst[0],dst[1],dst[2]])||hit([src[0],src[2],src[3]],[dst[0],dst[2],dst[3]])
+  if(found)return found
+ }
+ return null
+}
 function fittedScale(shot){
  if(shot.detail)return shot.scale
  let scale=shot.scale
@@ -102,13 +122,18 @@ export function drawCinemaCard(c,time,{texture,paintFace,paintBackdrop,hue=260})
  painter.transform(1,0,-.22,1,140,0);painter.fillStyle=reflection;painter.fillRect(-400,0,1520,1280)
  painter.restore()
  const project=p=>projectPoint(p,shot,scale)
- const corners=[[-360,-640],[360,-640],[360,640],[-360,640]]
- const front=corners.map(([x,y])=>project([x,y,8])),back=corners.map(([x,y])=>project([x,y,-8]))
+ const outline=[]
+ for(const [cx,cy,angle] of [[-312,-592,Math.PI],[312,-592,1.5*Math.PI],[312,592,0],[-312,592,.5*Math.PI]]){
+  for(let i=0;i<=6;i++){const a=angle+i*Math.PI/12;outline.push([cx+48*Math.cos(a),cy+48*Math.sin(a)])}
+ }
+ const front=outline.map(([x,y])=>project([x,y,12])),back=outline.map(([x,y])=>project([x,y,-12]))
  c.save();c.shadowColor='#000b';c.shadowBlur=34;c.shadowOffsetY=22
  polygon(c,reverse?back:front,'#06081380');c.restore()
- for(let i=0;i<4;i++){const j=(i+1)%4;polygon(c,[front[i],front[j],back[j],back[i]],i%2?'#81749f':'#c6b7e0')}
+ const metal=c.createLinearGradient(100,0,620,1280)
+ metal.addColorStop(0,'#e5d7ff');metal.addColorStop(.32,'#8c7ca8');metal.addColorStop(.7,'#4a4161');metal.addColorStop(1,'#c0acd9')
+ for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length;polygon(c,[front[i],front[j],back[j],back[i]],metal)}
  const side=reverse?-1:1,cols=5,rows=8
- const vertex=(u,v)=>project([side*(u-360),v-640,side*8])
+ const vertex=(u,v)=>project([side*(u-360),v-640,side*12])
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   const u0=i*720/cols,u1=(i+1)*720/cols,v0=j*1280/rows,v1=(j+1)*1280/rows
   const src=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]],dst=src.map(([u,v])=>vertex(u,v))
@@ -126,5 +151,5 @@ export function drawCinemaCard(c,time,{texture,paintFace,paintBackdrop,hue=260})
  const vignette=c.createRadialGradient(360,610,300,360,640,825)
  vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#02020b75')
  c.fillStyle=vignette;c.fillRect(0,0,720,1280)
- return shot
+ return {...shot,scale,reverse}
 }

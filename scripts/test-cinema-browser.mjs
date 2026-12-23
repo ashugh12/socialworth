@@ -59,7 +59,7 @@ try{
   document.querySelector('#link').value='https://gitlab.com/example'
   document.querySelector('#lookup').requestSubmit()
   for(let i=0;i<80&&document.querySelector('#record').disabled;i++)await new Promise(r=>setTimeout(r,100))
-  document.querySelector('#sound').checked=false
+  document.querySelector('#sound').checked=true
   if(document.querySelector('#record').disabled)throw Error('Record unavailable')
   document.querySelector('#record').click();return true
  })()`)
@@ -70,10 +70,18 @@ try{
   if(!v)return {ready:false,progress,body:document.querySelector('dialog[open]')?.innerText}
   for(let i=0;i<100&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,100))
   const blob=await (await fetch(v.src)).blob(),bytes=new Uint8Array(await blob.slice(0,16).arrayBuffer())
-  return {ready:true,type:blob.type,bytes:blob.size,header:String.fromCharCode(...bytes),duration:Number.isFinite(v.duration)?v.duration:null,width:v.videoWidth,height:v.videoHeight}
+  const data=new Uint8Array(await blob.arrayBuffer())
+  let tracks=''
+  for(let i=0;i<data.length;i+=8192)tracks+=String.fromCharCode(...data.subarray(i,i+8192))
+  const audioContext=new OfflineAudioContext(1,44100,44100)
+  const decoded=await audioContext.decodeAudioData(data.buffer)
+  const channel=decoded.getChannelData(0)
+  let energy=0
+  for(let i=0;i<channel.length;i++)energy+=channel[i]*channel[i]
+  return {ready:true,type:blob.type,bytes:blob.size,header:String.fromCharCode(...bytes),audio:tracks.includes('soun'),rms:Math.sqrt(energy/channel.length),duration:Number.isFinite(v.duration)?v.duration:null,width:v.videoWidth,height:v.videoHeight}
  })()`)
  console.log('Cinema export',video)
- assert(video.ready&&video.type==='video/mp4'&&video.header.includes('ftyp')&&video.bytes>10000&&video.width===720&&video.height===1280)
+ assert(video.ready&&video.type==='video/mp4'&&video.header.includes('ftyp')&&video.audio&&video.rms>.005&&video.bytes>10000&&video.width===720&&video.height===1280)
  const frames=await evaluate(`(async()=>{
   const v=document.querySelector('#player video');v.pause()
   const sheet=document.createElement('canvas');sheet.width=1080;sheet.height=320

@@ -3,7 +3,8 @@ import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate} from './browser-x.j
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
-import {drawCinemaCard} from './cinema-camera.js'
+import {drawCinemaCard,cinemaCoordinates} from './cinema-camera.js'
+import {cinematicScore} from './cinematic-score.js'
 import {toMp4,shareDestinations} from './mp4-export.js'
 import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
@@ -264,7 +265,11 @@ function face(c,t,reverse,motion){
  c.restore()
 }
 function draw(t){
- if(spinning){scene(ctx,style,t);return}
+ if(spinning&&direction){
+  const shot=drawCinemaCard(ctx,t,{texture,paintBackdrop:(c,p)=>backdrop(c,p),paintFace:(c,p,reverse)=>face(c,p,reverse),hue:direction.h||260})
+  frameState={cinema:shot,side:shot.reverse?-1:1}
+  return
+ }
  frameState=null;face(ctx,t,back)
 }
 const texture=document.createElement('canvas')
@@ -353,7 +358,7 @@ function tilt(x,y){
  screen.style.setProperty('--lx',(50+40*x)+'%')
  screen.style.setProperty('--ly',(50+40*y)+'%')
  screen.classList.toggle('tilted',!!(x||y))
- if(paused&&!session)draw(frozen/(guest?10500:7800))
+ if(paused&&!session)draw(frozen/11000)
 }
 screen.onpointermove=e=>{
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -368,7 +373,7 @@ $('#guide').onclick=e=>{if(e.target===$('#guide'))e.target.close()}
 
 function restart(){clock=performance.now();frozen=2900;draw(.48)}
 function state(){ $('#pause').textContent=paused?'▶':'Ⅱ';$('#pause').setAttribute('aria-label',paused?'Play preview':'Pause preview')}
-$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%(guest?10500:7800);paused=!paused;if(accounts.length&&!paused){spinning=true;updateFlip()}state()}
+$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%11000;paused=!paused;if(!paused){spinning=true;updateFlip()}state()}
 function load(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.append(s)})}
 let tools
 async function screenshot(m){
@@ -667,23 +672,6 @@ function download(file,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 $('#saveImage').onclick=async()=>{try{await ensureArt()}catch{msg.textContent='Image unavailable. Please retry.';return}draw(.52);canvas.toBlob(file=>{if(file)download(file,'Socialworth-'+model.id+(back?'-profiles':'-worth')+'.png')})}
-function beat(audio,dest,seconds){
- const notes=[[220,330,440,554,660],[110,147,165,220,294],[196,247,294,370,440],[165,247,330,392,494],[110,165,220,330,440],[196,220,294,330,392],[130,196,247,294,392]][style===7?seed%7:style]
- function note(time,freq,end,len,vol,type='sine'){
- const o=audio.createOscillator(),g=audio.createGain()
- o.type=type;o.frequency.setValueAtTime(freq,time);o.frequency.exponentialRampToValueAtTime(end,time+len*.64)
- g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(vol,time+.008);g.gain.exponentialRampToValueAtTime(.0001,time+len)
- o.connect(g).connect(dest);o.start(time);o.stop(time+len)
- }
- const start=audio.currentTime+.02
- for(let j=0;j<seconds*4;j++){
- const time=start+j*.25,n=notes[[0,2,1,4,3,1,2,3][(j+style+seed%8)%8]]
- if(j%2===0)note(time,152,43,.25,.38)
- if(j%4===2)note(time,380,136,.115,.12,'triangle')
- if(j%3!==1||style===1)note(time,n,n,Math.min(seconds-.08-j*.25,.48),.145,'triangle')
- if(j%4===0)note(time,n/4,n/4,.79,.18)
- }
-}
 function stop(s){
  if(!s)return
  s.controller?.abort();releaseMotion(s.motion)
@@ -759,7 +747,7 @@ $('#record').onclick=async()=>{
  }
  render(0)
  rec.start();const start=performance.now()
- if(s.dest)beat(s.audio,s.dest,seconds)
+ if(s.dest)cinematicScore(s.audio,s.dest,seconds,{seed,cardStart:techData?intro:0,cardSpan:seconds-(techData?intro:0)-socialStages.length*5,socialSpan:socialStages.length*5})
  function tick(){
  if(session!==s||rec.state!=='recording')return
  const t=Math.min(1,(performance.now()-start)/(seconds*1000))
@@ -817,12 +805,12 @@ $('#record').onclick=async()=>{
 }
 let last=0
 function preview(now){
- if(direction&&!session&&!paused&&now-last>40){last=now;draw(((now-clock)%(guest?10500:7800))/(guest?10500:7800))}
+ if(direction&&!session&&!paused&&now-last>40){last=now;draw(((now-clock)%11000)/11000)}
  requestAnimationFrame(preview)
 }
 const cardId=new URLSearchParams(location.search).get('c')
 const guest=cardId!==null
-let spinning=guest&&!paused,frameState=null,lastLink='',lastKey='',publishing=false
+let spinning=!paused,frameState=null,lastLink='',lastKey='',publishing=false
 const camera=$('#motion'),layer=$('#overlay'),strength=$('#strength')
 const library=portraits.map((p,i)=>({name:p.name,prompt:p.name,character:i,m:p.group==='Tech icons'?3:i%5,fx:p.group,hue:(i*137)%360,overlay:0}))
 let selected=0
@@ -1016,10 +1004,16 @@ function cardClick(e){
  const r=canvas.getBoundingClientRect()
  const {side,scale,edge,a}=frameState||{side:back?-1:1,scale:1,edge:0,a:1}
  const tx=(e.clientX-r.left)*720/r.width-360,ty=(e.clientY-r.top)*1280/r.height-640
- const local=tx/(a*scale-tx*edge/cardPerspective)
- const x=360+local,y=640+ty*(cardPerspective+local*edge)/(cardPerspective*scale)
+ let x,y,visible=true
+ if(frameState?.cinema){
+  const point=cinemaCoordinates(frameState.cinema,tx+360,ty+640)
+  visible=!!point;[x,y]=point||[0,0]
+ }else{
+  const local=tx/(a*scale-tx*edge/cardPerspective)
+  x=360+local;y=640+ty*(cardPerspective+local*edge)/(cardPerspective*scale)
+ }
  const n=accounts.length
- if(a>.45&&n){
+ if(visible&&(frameState?.cinema||a>.45)&&n){
  const cols=n>7?Math.ceil(n/2):n,s=n>7?65:Math.min(84,551/cols),gap=Math.min(148,874/n)
  const hit=accounts.find((acc,i)=>{
  const row=Math.floor(i/cols),len=Math.min(cols,n-row*cols)
