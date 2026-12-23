@@ -14,6 +14,14 @@
     {
       "source": "/my-analytics",
       "destination": "/api/my-analytics"
+    },
+    {
+      "source": "/enhance",
+      "destination": "/enhance.html"
+    },
+    {
+      "source": "/enhance/",
+      "destination": "/enhance.html"
     }
   ]
 }

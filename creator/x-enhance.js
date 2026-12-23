@@ -282,9 +282,10 @@ function bindSlider(id,apply){
 function bindEnhanceKit(){
  if(bound)return
  bound=true
- const dialog=$('#enhanceDialog')
+ const root=$('#enhanceApp')||$('#enhanceDialog')||document
  const preview=$('#enhancePreview')
- dialog.querySelector('.dismiss').onclick=()=>dialog.close()
+ const dismiss=root.querySelector?.('.dismiss')
+ if(dismiss)dismiss.onclick=()=>$('#enhanceDialog')?.close()
  $('#enhancePhoto').onchange=async()=>{
   try{await usePhoto($('#enhancePhoto').files[0])}
   catch(error){$('#enhanceStatus').textContent=error.message||'Could not read that photo. Please try another image.'}
@@ -313,8 +314,8 @@ function bindEnhanceKit(){
   try{await usePhoto(event.dataTransfer.files[0])}
   catch(error){$('#enhanceStatus').textContent=error.message||'Could not read that photo. Please try another image.'}
  })
- dialog.addEventListener('dragover',event=>event.preventDefault())
- dialog.addEventListener('drop',async event=>{
+ root.addEventListener('dragover',event=>event.preventDefault())
+ root.addEventListener('drop',async event=>{
   if(!event.dataTransfer?.files?.[0])return
   event.preventDefault()
   try{
@@ -377,7 +378,18 @@ function bindEnhanceKit(){
  $('#downloadProfile').onclick=()=>profileCanvas.toBlob(file=>{if(file)download(file,'Socialworth-'+(currentHandle()||'x')+'-profile.png')})
  $('#downloadBanner').onclick=()=>bannerCanvas.toBlob(file=>{if(file)download(file,'Socialworth-'+(currentHandle()||'x')+'-banner.png')})
 }
+export function startEnhancePage(){
+ bindEnhanceKit()
+ const handle=cleanEnhanceHandle(new URLSearchParams(location.search).get('handle'))||draftHandle()
+ if(handle&&!$('#enhanceHandle').value)$('#enhanceHandle').value=handle
+ if(sourceImage)paint()
+ else renderEmpty()
+}
 export async function openEnhanceKit(){
+ if(!$('#enhanceDialog')){
+  location.href='/enhance'
+  return
+ }
  bindEnhanceKit()
  if(!$('#enhanceHandle').value)$('#enhanceHandle').value=draftHandle()
  $('#enhanceDialog').showModal()

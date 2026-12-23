@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enhance X · Socialworth</title><meta name="description" content="Upload a photo, edit it on this device, and design an X profile picture and banner."><link rel="icon" href="/brand/mark.svg"><link rel="stylesheet" href="/creator.css"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/enhance.css"><script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script><script defer src="/_vercel/insights/script.js"></script></head>
+<body class="enhance">
+<svg class="iconSprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1L12 2Z"/><path d="M20 2v4m-2-2h4"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol></svg>
+<div class="enhanceShell">
+ <div class="enhanceHeader">
+  <a class="homeBrand" href="/"><img src="/brand/mark.svg" alt="" width="38" height="38">Socialworth</a>
+  <nav>
+   <a href="/?create=x">Create card</a>
+   <a class="enhanceBack" href="/">Back home</a>
+  </nav>
+ </div>
+ <div id="enhanceApp" class="enhanceMain">
+  <div class="enhanceIntro">
+   <div class="homeEyebrow"><span></span> ENHANCE X</div>
+   <h1 id="enhanceTitle">Edit your profile picture and banner</h1>
+   <p>Upload a photo, enhance it on this device, then design a banner with what you do, your services, or a fun line. The banner can use a different picture from the profile photo.</p>
+  </div>
+  <input id="enhancePhoto" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+  <input id="enhanceBannerPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+  <div class="enhanceStudio">
+   <section class="enhancePreviewCol" aria-label="X profile preview">
+    <canvas id="enhancePreview" width="1500" height="620" aria-label="X profile preview. Drag to reframe the picture or banner."></canvas>
+    <div class="enhanceMeta"><span>Profile picture · 800×800</span><span>Banner · 1500×500</span></div>
+    <div class="enhanceActions">
+     <button id="downloadProfile" class="primary" type="button" disabled><svg aria-hidden="true"><use href="#i-download"></use></svg>Download picture</button>
+     <button id="downloadBanner" class="primary" type="button" disabled><svg aria-hidden="true"><use href="#i-download"></use></svg>Download banner</button>
+    </div>
+    <p id="enhanceStatus" role="status">Upload a profile photo. The banner can use a different picture, plus what you do, services, or a fun line.</p>
+   </section>
+   <section class="enhanceControlsCol" aria-label="Enhance editor">
+    <button id="enhanceDrop" class="enhanceDrop" type="button">
+     <strong>Drop a photo here</strong>
+     <span>or click to upload a PNG, JPEG, WebP or AVIF</span>
+    </button>
+    <div id="enhanceEditor" hidden>
+     <div class="enhanceToolbar">
+      <button id="enhanceReplace" type="button">Replace photo</button>
+      <div class="enhanceLooks" role="group" aria-label="Photo look">
+       <button type="button" data-enhance-look="Studio" aria-pressed="true">Studio</button>
+       <button type="button" data-enhance-look="Clean" aria-pressed="false">Clean</button>
+       <button type="button" data-enhance-look="Cinematic" aria-pressed="false">Cinematic</button>
+      </div>
+      <button id="enhanceAuto" type="button" aria-pressed="true">Auto enhance</button>
+     </div>
+     <label class="enhanceHandle">X handle <input id="enhanceHandle" maxlength="80" placeholder="@username or X profile link" autocomplete="off"></label>
+     <div class="enhanceTabs" role="tablist" aria-label="Enhance editor">
+      <button type="button" data-enhance-tab="picture" aria-pressed="true">Edit picture</button>
+      <button type="button" data-enhance-tab="banner" aria-pressed="false">Edit banner</button>
+     </div>
+     <section id="enhancePicturePanel" class="enhancePanel">
+      <div class="enhanceChipRow">
+       <button id="enhanceRotate" type="button">Rotate</button>
+       <button id="enhanceFlip" type="button">Flip</button>
+       <button id="enhanceReset" type="button">Reset edits</button>
+      </div>
+      <label class="enhanceSlider">Zoom <input id="enhanceZoom" type="range" min="100" max="220" value="108"></label>
+      <div class="enhanceSliders">
+       <label class="enhanceSlider">Brightness <input id="enhanceBrightness" type="range" min="-40" max="40" value="4"></label>
+       <label class="enhanceSlider">Contrast <input id="enhanceContrast" type="range" min="-40" max="40" value="10"></label>
+       <label class="enhanceSlider">Saturation <input id="enhanceSaturation" type="range" min="-40" max="40" value="6"></label>
+       <label class="enhanceSlider">Warmth <input id="enhanceWarmth" type="range" min="-40" max="40" value="4"></label>
+       <label class="enhanceSlider">Sharpness <input id="enhanceSharpness" type="range" min="0" max="100" value="28"></label>
+       <label class="enhanceSlider">Vignette <input id="enhanceVignette" type="range" min="0" max="100" value="28"></label>
+      </div>
+      <p class="enhanceHint">Drag the preview to reframe the profile picture. Use zoom if the face is too tight or too loose.</p>
+     </section>
+     <section id="enhanceBannerPanel" class="enhancePanel" hidden>
+      <div class="enhanceFields">
+       <label>Display name <input id="enhanceName" maxlength="40" placeholder="Your name" autocomplete="off"></label>
+       <label>What I do <input id="enhanceRole" maxlength="48" placeholder="Designer, founder, coach…" autocomplete="off"></label>
+       <label>Services <input id="enhanceServices" maxlength="80" placeholder="Brand, websites, films" autocomplete="off"></label>
+       <label>Fun line <input id="enhanceFun" maxlength="72" placeholder="Probably overthinking the crop." autocomplete="off"></label>
+      </div>
+      <div class="enhanceChipRow" role="group" aria-label="Banner photo">
+       <button type="button" data-enhance-banner-source="profile" aria-pressed="true">Use profile photo</button>
+       <button type="button" data-enhance-banner-source="custom" aria-pressed="false">Different banner photo</button>
+       <button id="enhanceBannerUpload" type="button">Upload banner photo</button>
+      </div>
+      <div class="enhanceChipRow" role="group" aria-label="Banner layout">
+       <button type="button" data-enhance-layout="photo-right" aria-pressed="true">Photo right</button>
+       <button type="button" data-enhance-layout="full" aria-pressed="false">Full photo</button>
+       <button type="button" data-enhance-layout="split" aria-pressed="false">Split</button>
+       <button type="button" data-enhance-layout="text" aria-pressed="false">Text only</button>
+      </div>
+      <div class="enhanceChipRow" role="group" aria-label="Banner text color">
+       <button type="button" data-enhance-text="light" aria-pressed="true">Light text</button>
+       <button type="button" data-enhance-text="dark" aria-pressed="false">Dark text</button>
+      </div>
+      <div id="enhanceBannerPhotoControls">
+       <label class="enhanceSlider">Banner zoom <input id="enhanceBannerZoom" type="range" min="100" max="220" value="102"></label>
+       <label class="enhanceSlider">Overlay <input id="enhanceOverlay" type="range" min="0" max="85" value="42"></label>
+      </div>
+      <p class="enhanceHint">Add what you do, services, or a joke. Use a different banner photo if the profile picture should stay separate. Text stays clear of the X avatar.</p>
+     </section>
+    </div>
+    <button id="enhanceUpload" type="button" hidden>Upload photo</button>
+   </section>
+  </div>
+ </div>
+</div>
+<script type="module" src="/enhance-page.js"></script>
+</body></html>

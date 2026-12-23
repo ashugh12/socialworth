@@ -61,12 +61,6 @@ if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matche
   heroArt.style.setProperty('--tilt-y','0deg');heroArt.style.setProperty('--tilt-x','0deg')
  })
 }
-const openHomeEnhance=async()=>{
- const mod=await import('./x-enhance.js')
- return mod.openEnhanceKit()
-}
-document.querySelector('#homeEnhanceX').onclick=openHomeEnhance
-document.querySelector('#homeEnhanceNav').onclick=openHomeEnhance
 startPresence()
 const live=document.querySelector('#liveCount')
 async function updateLive(){

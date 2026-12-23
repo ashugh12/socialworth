@@ -6,7 +6,7 @@
 <div class="homeShell">
 <header class="homeHeader">
  <a class="homeBrand" href="/"><img src="/brand/mark.svg" alt="" width="38" height="38">Socialworth</a>
- <nav><a href="#inspirations">Inspiration</a><a href="#platforms">Platforms</a><button id="homeEnhanceNav" class="homeNavEnhance" type="button"><svg aria-hidden="true"><use href="#i-spark"></use></svg>Enhance X</button><a href="https://socialworth-leaderboard.dotingferry32.chatgpt.site/" target="_blank" rel="noopener noreferrer">Leaderboard ↗</a></nav>
+ <nav><a href="#inspirations">Inspiration</a><a href="#platforms">Platforms</a><a id="homeEnhanceNav" class="homeNavEnhance" href="/enhance"><svg aria-hidden="true"><use href="#i-spark"></use></svg>Enhance X</a><a href="https://socialworth-leaderboard.dotingferry32.chatgpt.site/" target="_blank" rel="noopener noreferrer">Leaderboard ↗</a></nav>
  <div class="livePill" title="Distinct browsers active in the past two minutes"><i></i><span id="liveCount">—</span> <span>live</span></div>
 </header>
 <main class="homeMain">
@@ -17,7 +17,7 @@
    <p>Turn your activity into a cinematic worth card. See the numbers, explore your insights and share your story.</p>
    <div class="heroActions">
     <a class="heroCta" href="/?create=x"><img src="/icons/x.svg" alt="">Create X worth card <b aria-hidden="true">↗</b></a>
-    <button class="heroCta heroCtaAlt" id="homeEnhanceX" type="button"><svg aria-hidden="true"><use href="#i-spark"></use></svg>Enhance X profile</button>
+    <a class="heroCta heroCtaAlt" id="homeEnhanceX" href="/enhance"><svg aria-hidden="true"><use href="#i-spark"></use></svg>Enhance X profile</a>
    </div>
    <small>Estimated monthly sponsorship value from your activity.<br>Enhance X edits your photo and builds a banner with what you do, services, or a different picture.</small>
   </div>
@@ -95,84 +95,5 @@
 <div id="shareBox"><button id="publish" aria-label="Create link" title="Create link" disabled><svg aria-hidden="true"><use href="#i-link"></use></svg><span class="buttonLabel">Create link</span></button><a id="openLink" hidden target="_blank" rel="noopener" aria-label="Open card" title="Open card"><svg aria-hidden="true"><use href="#i-external"></use></svg><span class="buttonLabel">Open card</span></a><p id="shareStatus" role="status">Anyone with the link can see the profiles, estimate and inspiration.</p><input readonly id="publicURL" aria-label="Shareable card link" hidden></div>
 </section></main>
 
-<dialog id="enhanceDialog" aria-labelledby="enhanceTitle">
- <div class="line"><h2 id="enhanceTitle">Enhance your X profile</h2><button class="dismiss" type="button" aria-label="Close profile kit">×</button></div>
- <p>Upload a profile photo, then design a banner with what you do, your services, or a fun line. The banner can use a different picture from the profile photo.</p>
- <input id="enhancePhoto" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
- <input id="enhanceBannerPhoto" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
- <button id="enhanceDrop" class="enhanceDrop" type="button">
-  <strong>Drop a photo here</strong>
-  <span>or click to upload a PNG, JPEG, WebP or AVIF</span>
- </button>
- <div id="enhanceEditor" hidden>
-  <div class="enhanceToolbar">
-   <button id="enhanceReplace" type="button">Replace photo</button>
-   <div class="enhanceLooks" role="group" aria-label="Photo look">
-    <button type="button" data-enhance-look="Studio" aria-pressed="true">Studio</button>
-    <button type="button" data-enhance-look="Clean" aria-pressed="false">Clean</button>
-    <button type="button" data-enhance-look="Cinematic" aria-pressed="false">Cinematic</button>
-   </div>
-   <button id="enhanceAuto" type="button" aria-pressed="true">Auto enhance</button>
-  </div>
-  <label class="enhanceHandle">X handle <input id="enhanceHandle" maxlength="80" placeholder="@username or X profile link" autocomplete="off"></label>
-  <canvas id="enhancePreview" width="1500" height="620" aria-label="X profile preview. Drag to reframe the picture or banner."></canvas>
-  <div class="enhanceTabs" role="tablist" aria-label="Enhance editor">
-   <button type="button" data-enhance-tab="picture" aria-pressed="true">Edit picture</button>
-   <button type="button" data-enhance-tab="banner" aria-pressed="false">Edit banner</button>
-  </div>
-  <section id="enhancePicturePanel" class="enhancePanel">
-   <div class="enhanceChipRow">
-    <button id="enhanceRotate" type="button">Rotate</button>
-    <button id="enhanceFlip" type="button">Flip</button>
-    <button id="enhanceReset" type="button">Reset edits</button>
-   </div>
-   <label class="enhanceSlider">Zoom <input id="enhanceZoom" type="range" min="100" max="220" value="108"></label>
-   <div class="enhanceSliders">
-    <label class="enhanceSlider">Brightness <input id="enhanceBrightness" type="range" min="-40" max="40" value="4"></label>
-    <label class="enhanceSlider">Contrast <input id="enhanceContrast" type="range" min="-40" max="40" value="10"></label>
-    <label class="enhanceSlider">Saturation <input id="enhanceSaturation" type="range" min="-40" max="40" value="6"></label>
-    <label class="enhanceSlider">Warmth <input id="enhanceWarmth" type="range" min="-40" max="40" value="4"></label>
-    <label class="enhanceSlider">Sharpness <input id="enhanceSharpness" type="range" min="0" max="100" value="28"></label>
-    <label class="enhanceSlider">Vignette <input id="enhanceVignette" type="range" min="0" max="100" value="28"></label>
-   </div>
-   <p class="enhanceHint">Drag the preview to reframe the profile picture. Use zoom if the face is too tight or too loose.</p>
-  </section>
-  <section id="enhanceBannerPanel" class="enhancePanel" hidden>
-   <div class="enhanceFields">
-    <label>Display name <input id="enhanceName" maxlength="40" placeholder="Your name" autocomplete="off"></label>
-    <label>What I do <input id="enhanceRole" maxlength="48" placeholder="Designer, founder, coach…" autocomplete="off"></label>
-    <label>Services <input id="enhanceServices" maxlength="80" placeholder="Brand, websites, films" autocomplete="off"></label>
-    <label>Fun line <input id="enhanceFun" maxlength="72" placeholder="Probably overthinking the crop." autocomplete="off"></label>
-   </div>
-   <div class="enhanceChipRow" role="group" aria-label="Banner photo">
-    <button type="button" data-enhance-banner-source="profile" aria-pressed="true">Use profile photo</button>
-    <button type="button" data-enhance-banner-source="custom" aria-pressed="false">Different banner photo</button>
-    <button id="enhanceBannerUpload" type="button">Upload banner photo</button>
-   </div>
-   <div class="enhanceChipRow" role="group" aria-label="Banner layout">
-    <button type="button" data-enhance-layout="photo-right" aria-pressed="true">Photo right</button>
-    <button type="button" data-enhance-layout="full" aria-pressed="false">Full photo</button>
-    <button type="button" data-enhance-layout="split" aria-pressed="false">Split</button>
-    <button type="button" data-enhance-layout="text" aria-pressed="false">Text only</button>
-   </div>
-   <div class="enhanceChipRow" role="group" aria-label="Banner text color">
-    <button type="button" data-enhance-text="light" aria-pressed="true">Light text</button>
-    <button type="button" data-enhance-text="dark" aria-pressed="false">Dark text</button>
-   </div>
-   <div id="enhanceBannerPhotoControls">
-    <label class="enhanceSlider">Banner zoom <input id="enhanceBannerZoom" type="range" min="100" max="220" value="102"></label>
-    <label class="enhanceSlider">Overlay <input id="enhanceOverlay" type="range" min="0" max="85" value="42"></label>
-   </div>
-   <p class="enhanceHint">Add what you do, services, or a joke. Use a different banner photo if the profile picture should stay separate. Text stays clear of the X avatar.</p>
-  </section>
-  <div class="enhanceMeta"><span>Profile picture · 800×800</span><span>Banner · 1500×500</span></div>
-  <div class="enhanceActions">
-   <button id="downloadProfile" class="primary" type="button" disabled><svg aria-hidden="true"><use href="#i-download"></use></svg>Download picture</button>
-   <button id="downloadBanner" class="primary" type="button" disabled><svg aria-hidden="true"><use href="#i-download"></use></svg>Download banner</button>
-  </div>
- </div>
- <button id="enhanceUpload" type="button" hidden>Upload photo</button>
- <p id="enhanceStatus" role="status">Upload a profile photo. The banner can use a different picture, plus what you do, services, or a fun line.</p>
-</dialog>
 <dialog id="film"><div class="line"><h2 id="progress" role="status">Exporting…</h2><button id="close" aria-label="Close">×</button></div><div id="player"></div><div class="actions" id="ready" hidden><button class="primary" id="save">Download MP4</button><button id="share" aria-expanded="false" aria-controls="shareOptions">Share</button></div><div id="shareOptions" hidden><a id="shareX" target="_blank" rel="noopener noreferrer">Share on X</a><a id="shareLinkedIn" target="_blank" rel="noopener noreferrer">Share on LinkedIn</a><button id="shareNative" hidden>Share video</button><p id="shareHelp">Platform links share your card. Attach the downloaded MP4 to include the video.</p></div><p id="hint">Keep this tab open.</p></dialog>
 <script type="module">if(document.body.classList.contains("home"))import("./home.js");else import("./creator.js")</script></body></html>

@@ -1,7 +1,7 @@
 .homeShell{display:none}
 body.home{background:#f3efe5;color:#24241f}
 body.home>header,body.home>main{display:none!important}
-body.home>dialog:not(#enhanceDialog){display:none!important}
+body.home>dialog{display:none!important}
 body.home .homeShell{display:block;min-height:100svh;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 75% 22%,#e4e1cf 0,transparent 37%),linear-gradient(120deg,#f9f5eb,#eee9dc)}
 body.home .homeShell:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.19;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.45' filter='url(%23n)'/%3E%3C/svg%3E")}
 .homeShell .homeHeader{width:min(1280px,92%);max-width:none;padding:24px 0;margin:auto;display:flex;align-items:center;gap:25px;border-bottom:1px solid #25251e30}
