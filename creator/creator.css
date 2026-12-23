@@ -388,24 +388,44 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
 #connectionDone{padding:12px 20px}
 #connectDialog .captureActions [hidden]{display:none!important}
 .guest .stage .actions,.guest .stage #shareBox,.guest .studioTools,.guest .xConnection,.guest #rail{display:none}
-#enhanceDialog{width:min(94vw,760px)}
-.enhanceUploadRow,.enhanceLooks{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.enhanceUploadRow{margin:12px 0 4px}
-.enhanceLooks button{height:36px;padding:0 12px;border:1px solid #b5aa91;background:#f8f3e6;color:#39362b}
-.enhanceLooks button[aria-pressed=true]{background:#292720;color:#fff9eb;border-color:#292720}
-.enhanceHandle{display:grid;gap:6px;margin:12px 0 4px;font-size:13px;font-weight:650}
+#enhanceDialog{width:min(96vw,980px);max-height:92svh;overflow:auto;padding:20px}
+.enhanceDrop{width:100%;min-height:168px;margin:14px 0 8px;border:1.5px dashed #b5aa91;background:#fffaf0;color:#39362b;border-radius:18px;display:grid;place-content:center;gap:6px;padding:24px;text-align:center}
+.enhanceDrop strong{font:650 20px Display,Inter,sans-serif}
+.enhanceDrop span{font-size:13px;font-weight:500;color:#6b604d}
+.enhanceDrop.isOver{border-color:#292720;background:#f3ead6}
+.enhanceToolbar,.enhanceLooks,.enhanceTabs,.enhanceChipRow,.enhanceActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.enhanceToolbar{margin:12px 0 10px}
+.enhanceLooks button,.enhanceTabs button,.enhanceChipRow button,.enhanceToolbar>button{height:40px;padding:0 16px;border:1px solid #b5aa91;border-radius:999px;background:#fffaf0;color:#39362b;box-shadow:0 2px 0 #cbbfa6}
+.enhanceLooks button[aria-pressed=true],.enhanceTabs button[aria-pressed=true],.enhanceChipRow button[aria-pressed=true],#enhanceAuto[aria-pressed=true]{background:#292720;color:#fff9eb;border-color:#292720;box-shadow:0 2px 0 #1a1814}
+.enhanceTabs{margin:4px 0 12px}
+.enhanceTabs button{flex:1 1 140px;height:48px;border-radius:16px;font-weight:700}
+.enhancePanel{display:grid;gap:12px;margin-bottom:12px}
+.enhanceSliders,.enhanceFields{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.enhanceHandle,.enhanceSlider,.enhanceFields label{display:grid;gap:6px;font-size:13px;font-weight:650}
+.enhanceHandle{margin:0 0 10px}
 .enhanceHandle input{width:100%;border:1px solid #b5aa91;border-radius:12px;background:#fffaf0;color:#29271f;padding:11px 12px}
-#enhancePreview{display:block;width:100%;height:auto;border-radius:16px;background:#15202b;margin:8px 0 10px}
+.enhanceSlider input[type=range]{width:100%;accent-color:#292720}
+.enhanceFields input{width:100%;border:1px solid #b5aa91;border-radius:12px;background:#fffaf0;color:#29271f;padding:11px 12px}
+#enhanceBannerPhotoControls{display:grid;gap:12px}
+.enhanceHint{margin:0;font-size:13px}
+#enhancePreview{display:block;width:100%;height:auto;border-radius:16px;background:#15202b;margin:0 0 10px;touch-action:none}
 .enhanceMeta,.enhanceActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .enhanceMeta{justify-content:space-between;color:#6b604d;font-size:13px;margin-bottom:12px}
-.enhanceActions button{height:42px;padding:0 14px;flex:none;min-width:max-content;white-space:nowrap}
-.enhanceActions .primary{flex:1 1 148px}
+.enhanceActions button{height:48px;padding:0 16px;flex:1 1 148px;min-width:0;white-space:nowrap;border-radius:14px}
+.enhanceActions .primary{box-shadow:0 4px 0 #1a1814}
+.enhanceActions .primary svg{width:18px;height:18px;flex:none}
+@media(max-width:720px){
+ .enhanceSliders,.enhanceFields{grid-template-columns:1fr}
+}
 @media(max-width:520px){
- #enhanceDialog{width:min(94vw,420px)}
- .enhanceActions{display:grid;grid-template-columns:1fr 1fr}
- .enhanceActions #remixEnhance{grid-column:1/-1}
- .enhanceUploadRow{align-items:stretch}
- .enhanceUploadRow #enhanceUpload{width:100%}
- .enhanceActions .primary{flex:none;width:100%}
+ #enhanceDialog{width:min(96vw,420px);padding:16px;overflow-x:hidden}
+ .enhanceToolbar{display:grid;grid-template-columns:1fr;gap:8px}
+ .enhanceLooks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ .enhanceToolbar>button,.enhanceLooks button{width:100%;flex:none;padding:0 10px}
+ .enhanceChipRow button{flex:1 1 calc(50% - 8px)}
+ .enhanceChipRow[aria-label="Banner photo"] button{flex:1 1 100%}
+ .enhanceMeta{gap:6px 12px}
+ .enhanceActions{display:grid;grid-template-columns:1fr;gap:10px}
+ .enhanceActions button,.enhanceActions .primary{width:100%;min-width:0;flex:none}
 }
 #enhanceStatus{margin:12px 0 0}

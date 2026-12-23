@@ -10,6 +10,9 @@ body.home .homeShell:before{content:"";position:absolute;inset:0;z-index:-1;poin
 .homeHeader nav{display:flex;gap:24px;margin-left:auto}
 .homeHeader nav a,.homeHeader nav button{font-size:14px;font-weight:600;color:#45443a;background:none;padding:0;border:0}
 .homeHeader nav a:hover,.homeHeader nav button:hover{text-decoration:underline;transform:none;filter:none}
+.homeNavEnhance{display:inline-flex;align-items:center;gap:6px;padding:8px 12px!important;border:1px solid #b5aa91!important;border-radius:999px;background:#fffaf0!important;color:#29271f!important;box-shadow:0 2px 0 #cbbfa6;text-decoration:none!important;white-space:nowrap}
+.homeNavEnhance:hover{transform:translateY(-1px);filter:none;box-shadow:0 3px 0 #cbbfa6}
+.homeNavEnhance svg{width:15px;height:15px;stroke:#5a4d72}
 .livePill{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #a6a28d;border-radius:99px;font-size:13px;font-weight:650;white-space:nowrap}
 .livePill i{width:8px;height:8px;background:#a19c88;border-radius:50%}
 .livePill.online i{background:#368354;box-shadow:0 0 0 3px #36835424}
@@ -21,15 +24,16 @@ body.home .homeShell:before{content:"";position:absolute;inset:0;z-index:-1;poin
 .heroCopy h1{font:700 clamp(56px,7.4vw,115px)/.94 Display,system-ui;letter-spacing:-.075em;margin:23px 0 22px;color:#22221c}
 .heroCopy h1 em{font:normal 1.04em/.95 SerifArt,Georgia,serif;letter-spacing:-.06em;color:#594b81}
 .heroCopy p{color:#4e4b3f;font-size:clamp(16px,1.6vw,22px);line-height:1.5;max-width:480px;margin:0 0 25px}
-.heroActions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.heroCta{display:inline-flex;justify-content:center;align-items:center;gap:11px;background:#25251f;color:#fff9eb;border:0;border-radius:15px;padding:16px 20px;font:650 16px Inter,system-ui;box-shadow:0 5px 0 #77725f;transition:transform .2s,box-shadow .2s}
+.heroActions{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+.heroCta{display:inline-flex;justify-content:center;align-items:center;gap:11px;min-height:56px;flex:1 1 200px;background:#25251f;color:#fff9eb;border:0;border-radius:16px;padding:0 22px;font:650 16px Inter,system-ui;box-shadow:0 5px 0 #77725f;transition:transform .2s,box-shadow .2s}
 .heroCta:hover{transform:translateY(-3px);box-shadow:0 8px 0 #77725f}
-.heroCta img{width:19px;height:19px;filter:invert(1)}
+.heroCta img,.heroCta svg{width:19px;height:19px}
+.heroCta img{filter:invert(1)}
 .heroCta b{margin-left:5px}
-.heroCtaAlt{background:#f8f3e6;color:#25251f;border:1px solid #6c654d;box-shadow:0 5px 0 #9d9277}
-.heroCtaAlt:hover{box-shadow:0 8px 0 #9d9277}
-.heroCtaAlt img{filter:none}
-.heroCopy>small{display:block;margin-top:19px;color:#66614f;font-size:13px}
+.heroCtaAlt{background:linear-gradient(180deg,#fffdf6,#f4ead4);color:#25251f;border:1px solid #8a7d5c;box-shadow:0 5px 0 #8d8164,inset 0 1px 0 #fff}
+.heroCtaAlt:hover{box-shadow:0 8px 0 #8d8164,inset 0 1px 0 #fff}
+.heroCtaAlt svg{stroke:#5a4d72;fill:none}
+.heroCopy>small{display:block;margin-top:19px;max-width:460px;color:#66614f;font-size:13px;line-height:1.55}
 .heroArt{height:clamp(350px,39vw,560px);position:relative;display:grid;place-items:center;perspective:1100px}
 .artOrbit{position:absolute;border:1px solid #857e6250;border-radius:50%;pointer-events:none;transform:rotate(-24deg)}
 .orbitOne{width:89%;height:67%}.orbitTwo{width:98%;height:81%;border-style:dashed}
@@ -66,7 +70,9 @@ body.home .homeShell:before{content:"";position:absolute;inset:0;z-index:-1;poin
  .homeShell .homeHeader{padding:15px 0;gap:10px}.homeBrand{font-size:20px}.homeBrand img{width:31px;height:31px}
  .homeHeader nav{gap:10px}.homeHeader nav a,.homeHeader nav button{font-size:12px}.livePill{padding:6px 8px;font-size:11px}
  .homeHero{grid-template-columns:1fr;gap:0;padding:30px 0 20px}.heroCopy h1{font-size:clamp(55px,12vw,86px);margin:14px 0}
- .heroCopy p{font-size:16px;margin-bottom:18px}.heroCopy>small{margin-top:12px}
+ .heroCopy p{font-size:16px;margin-bottom:18px}.heroCopy>small{margin-top:12px;max-width:none}
+ .heroActions{flex-direction:column;align-items:stretch}
+ .heroCta{width:100%;flex:none;height:56px}
  .heroArt{height:350px}.artCard{width:174px}.artCaption{bottom:2%}
  .platformHeading{align-items:start;flex-direction:column;gap:4px}
  .platformGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.platformTile{padding:10px;gap:8px}
@@ -147,6 +153,17 @@ body.studio dialog h2,body.studio dialog h3,body.guest dialog h2,body.home #enha
 body.studio dialog p,body.studio dialog small,body.studio dialog label,body.guest dialog p,body.studio .enhanceMeta,body.home #enhanceDialog p,body.home #enhanceDialog label,body.home .enhanceMeta{color:#5c5443}
 body.studio dialog button:not(.primary),body.guest dialog button:not(.primary),body.home #enhanceDialog button:not(.primary){background:#e8e0cf;color:#393326;border-color:#b8aa8c}
 body.studio dialog .primary,body.home #enhanceDialog .primary{background:#292720;color:#fff9eb}
+body.studio #enhanceDialog .enhanceDrop,body.home #enhanceDialog .enhanceDrop{background:#fffaf0;color:#39362b;border:1.5px dashed #b5aa91}
+body.studio #enhanceDialog .enhanceDrop.isOver,body.home #enhanceDialog .enhanceDrop.isOver{border-color:#292720;background:#f3ead6}
+body.studio #enhanceDialog button:not(.primary),body.home #enhanceDialog button:not(.primary):not(.enhanceDrop){border-radius:999px;box-shadow:0 2px 0 #cbbfa6}
+body.studio #enhanceDialog .enhanceTabs button,body.home #enhanceDialog .enhanceTabs button{border-radius:16px}
+body.studio #enhanceDialog button[aria-pressed=true],body.home #enhanceDialog button[aria-pressed=true]{background:#292720;color:#fff9eb;border-color:#292720;box-shadow:0 2px 0 #1a1814}
+body.studio #enhanceDialog .primary,body.home #enhanceDialog .primary{border-radius:14px;box-shadow:0 4px 0 #1a1814}
+body.studio .studioTools #enhanceX{background:#292720;color:#fff9eb;border-color:#292720;box-shadow:0 3px 0 #1a1814}
+body.studio .studioTools #enhanceX svg{stroke:#fff9eb}
+body.studio #enhanceDialog input,body.home #enhanceDialog input{background:#fffaf0;color:#29271f}
+body.studio #enhanceDialog input[type=range],body.home #enhanceDialog input[type=range]{accent-color:#292720;background:none;padding:0}
+body.studio #enhanceDialog .enhanceHint,body.home #enhanceDialog .enhanceHint,body.studio #enhanceDialog .enhanceDrop span,body.home #enhanceDialog .enhanceDrop span{color:#6b604d}
 body.studio .connectionMeter,body.studio #insightList article{background:#fffaf0;border-color:#c2b69c}
 body.studio #connectPercent,body.studio #insightList .insightCardHead h3,body.studio #insightList .insightMetrics strong{color:#43346b}
 body.studio #connectMeter,body.studio #connectMeter::-webkit-progress-bar{background:#d4c9b2}
@@ -158,9 +175,9 @@ body.guest #visitLinks a{background:#fbf5e8;border-color:#b8aa8c;color:#393326}
 .platformTile.available:nth-child(2){background:linear-gradient(125deg,#e7ddfb,#fff9eb);border-color:#9a88b6}
 .heroCta{background:#26231f;box-shadow:0 5px 0 #756891}
 .heroCta:hover{box-shadow:0 8px 0 #756891}
-.heroCtaAlt{background:#f8f3e6;color:#25251f;border:1px solid #6c654d;box-shadow:0 5px 0 #9d9277}
-.heroCtaAlt:hover{box-shadow:0 8px 0 #9d9277}
-.heroCtaAlt img{filter:none}
+.heroCtaAlt{background:linear-gradient(180deg,#fffdf6,#f4ead4);color:#25251f;border:1px solid #8a7d5c;box-shadow:0 5px 0 #8d8164,inset 0 1px 0 #fff}
+.heroCtaAlt:hover{box-shadow:0 8px 0 #8d8164,inset 0 1px 0 #fff}
+.heroCtaAlt svg{stroke:#5a4d72;fill:none}
 .heroCopy h1 em{color:#624994}
 
 
