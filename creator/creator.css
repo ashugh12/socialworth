@@ -388,3 +388,24 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
 #connectionDone{padding:12px 20px}
 #connectDialog .captureActions [hidden]{display:none!important}
 .guest .stage .actions,.guest .stage #shareBox,.guest .studioTools,.guest .xConnection,.guest #rail{display:none}
+#enhanceDialog{width:min(94vw,760px)}
+.enhanceUploadRow,.enhanceLooks{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.enhanceUploadRow{margin:12px 0 4px}
+.enhanceLooks button{height:36px;padding:0 12px;border:1px solid #b5aa91;background:#f8f3e6;color:#39362b}
+.enhanceLooks button[aria-pressed=true]{background:#292720;color:#fff9eb;border-color:#292720}
+.enhanceHandle{display:grid;gap:6px;margin:12px 0 4px;font-size:13px;font-weight:650}
+.enhanceHandle input{width:100%;border:1px solid #b5aa91;border-radius:12px;background:#fffaf0;color:#29271f;padding:11px 12px}
+#enhancePreview{display:block;width:100%;height:auto;border-radius:16px;background:#15202b;margin:8px 0 10px}
+.enhanceMeta,.enhanceActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.enhanceMeta{justify-content:space-between;color:#6b604d;font-size:13px;margin-bottom:12px}
+.enhanceActions button{height:42px;padding:0 14px;flex:none;min-width:max-content;white-space:nowrap}
+.enhanceActions .primary{flex:1 1 148px}
+@media(max-width:520px){
+ #enhanceDialog{width:min(94vw,420px)}
+ .enhanceActions{display:grid;grid-template-columns:1fr 1fr}
+ .enhanceActions #remixEnhance{grid-column:1/-1}
+ .enhanceUploadRow{align-items:stretch}
+ .enhanceUploadRow #enhanceUpload{width:100%}
+ .enhanceActions .primary{flex:none;width:100%}
+}
+#enhanceStatus{margin:12px 0 0}

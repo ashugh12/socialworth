@@ -841,6 +841,12 @@ function checkWan(){
 function download(file,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
+function xAccount(){return accounts.find(a=>a.n==='X')}
+$('#enhanceX').onclick=async()=>{
+ if(!$('#enhanceHandle').value&&xAccount())$('#enhanceHandle').value=xAccount().id
+ const mod=await import('./x-enhance.js')
+ await mod.openEnhanceKit()
+}
 $('#saveImage').onclick=async()=>{try{await ensureArt()}catch{msg.textContent='Image unavailable. Please retry.';return}draw(.52);canvas.toBlob(file=>{if(file)download(file,'Socialworth-'+model.id+(back?'-profiles':'-worth')+'.png')})}
 function stop(s){
  if(!s)return
