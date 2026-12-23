@@ -3,7 +3,8 @@
 // License: ./licenses/freefall-MIT.txt
 const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
 const labels={impressions:'impressions',engagementRate:'engagement rate',interactions:'engagements',profileVisits:'profile visits',replies:'replies',likes:'likes',reposts:'reposts',bookmarks:'bookmarks',shares:'shares'}
-const required=['impressions','interactions','likes','replies','reposts']
+export const requiredXMetrics=['impressions','interactions','likes','replies','reposts']
+const required=requiredXMetrics
 export function ocrWords(tsv){
  return String(tsv||'').split('\n').slice(1).map(line=>line.split('\t')).filter(c=>c[0]==='5'&&Number(c[10])>=55&&c[11]?.trim()).map(c=>({text:c[11].trim(),x:Number(c[6]),y:Number(c[7]),w:Number(c[8]),h:Number(c[9])})).filter(w=>w.w>0&&w.h>0)
 }

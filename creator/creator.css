@@ -344,3 +344,16 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
 #trackChoices button[aria-pressed=true]{background:#342640;border-color:#b897e3;color:#f0dfff}
 #previewMusic[aria-pressed=true]{border-color:#b897e3}
 #musicStatus{font-size:12px;margin:9px 0 0}
+.connectionMeter{margin:16px 0 19px;padding:14px 16px;border:1px solid #3e3749;border-radius:14px;background:#1c1922}
+.meterLabels{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+#connectPercent{font:700 22px Display,system-ui;color:#e7d2ff;font-variant-numeric:tabular-nums}
+#connectSteps{font-size:13px;color:#bdb4c9;font-variant-numeric:tabular-nums}
+#connectMeter{display:block;width:100%;height:8px;border:0;border-radius:8px;overflow:hidden;appearance:none;background:#393340}
+#connectMeter::-webkit-progress-bar{background:#393340;border-radius:8px}
+#connectMeter::-webkit-progress-value{background:linear-gradient(90deg,#8d70fa,#d5a6ff);border-radius:8px;transition:width .25s}
+#connectMeter::-moz-progress-bar{background:linear-gradient(90deg,#8d70fa,#d5a6ff);border-radius:8px}
+.connectionMeter.complete #connectPercent{color:#9debb9}
+.connectionMeter.complete #connectMeter::-webkit-progress-value{background:#56cc87}
+.connectionMeter.complete #connectMeter::-moz-progress-bar{background:#56cc87}
+#connectionDone{padding:12px 20px}
+#connectDialog .captureActions [hidden]{display:none!important}

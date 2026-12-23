@@ -1,5 +1,5 @@
 import {readDraft,writeDraft} from './draft-cache.js'
-import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate} from './browser-x.js'
+import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate,requiredXMetrics} from './browser-x.js'
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
@@ -496,6 +496,19 @@ let busy=false,auto
 const msg=$('#message'),link=$('#link')
 const connectDialog=$('#connectDialog'),connectButton=$('#connectX'),connectionState=$('#connectionState'),connectProgress=$('#connectProgress'),capturePreview=$('#capturePreview'),shareAnalytics=$('#shareAnalytics'),scrollAnalytics=$('#scrollAnalytics')
 let captureRun=null
+const connectionDone=$('#connectionDone'),connectionMeter=$('#connectMeter'),connectionTasks=4+requiredXMetrics.length
+function setConnectionProgress(done){
+ const count=Math.max(0,Math.min(connectionTasks,done)),percent=Math.round(100*count/connectionTasks)
+ connectionMeter.max=connectionTasks;connectionMeter.value=count
+ connectionMeter.closest('.connectionMeter').classList.toggle('complete',count===connectionTasks)
+ $('#connectPercent').textContent=percent+'%'
+ $('#connectSteps').textContent=count+' of '+connectionTasks+' tasks'
+}
+function scannedTasks(state){
+ if(!state.range7||state.invalid)return 2
+ return 3+requiredXMetrics.filter(key=>state.metrics?.[key]!=null).length
+}
+connectionDone.onclick=()=>connectDialog.close()
 let rankQueue=Promise.resolve(),draftSaved=true
 function connectedAccount(){return accounts.find(a=>a.n==='X'&&a.scope==='Connected X analytics')}
 function renderXConnection(){
@@ -538,6 +551,7 @@ function stopBrowserCapture(){
 connectButton.onclick=()=>{
  if(busy)return
  const connected=connectedAccount()
+ setConnectionProgress(0);connectionDone.hidden=true;shareAnalytics.hidden=false;$('#openAnalytics').hidden=false
  $('#connectTitle').textContent=connected?'Refresh X analytics':'Connect your X'
  connectProgress.textContent=connected?'Your last capture is saved. Share your X analytics tab only when you want fresh numbers.':'Open X Analytics, sign in, choose 7D, then share the X tab.'
  shareAnalytics.disabled=!navigator.mediaDevices?.getDisplayMedia
@@ -552,6 +566,7 @@ scrollAnalytics.onclick=async()=>{
 }
 shareAnalytics.onclick=async()=>{
  if(captureRun||!navigator.mediaDevices?.getDisplayMedia)return
+ setConnectionProgress(0);connectProgress.textContent='Select your X analytics tab in the browser picker.'
  const run={cancelled:false,controller:typeof CaptureController==='function'?new CaptureController():null,stream:null,worker:null}
  captureRun=run;shareAnalytics.disabled=true
  try{
@@ -560,6 +575,7 @@ shareAnalytics.onclick=async()=>{
   if(run.cancelled){run.stream.getTracks().forEach(track=>track.stop());return}
   const track=run.stream.getVideoTracks()[0]
   if(track?.getSettings().displaySurface!=='browser')throw Error('Share only the X analytics browser tab. Try again.')
+  setConnectionProgress(1)
   try{run.controller?.setFocusBehavior('no-focus-change')}catch{}
   track.addEventListener('ended',()=>{if(captureRun===run){stopBrowserCapture();connectProgress.textContent='Tab sharing stopped. Share again to scan.'}},{once:true})
   capturePreview.srcObject=run.stream;capturePreview.hidden=false;await capturePreview.play()
@@ -570,6 +586,7 @@ shareAnalytics.onclick=async()=>{
   run.worker=await screenshotWorker()
   if(run.cancelled){await run.worker.terminate().catch(()=>{});return}
   await run.worker.setParameters({tessedit_pageseg_mode:'11'})
+  setConnectionProgress(2)
   const canvas=document.createElement('canvas'),gate=new FrameGate(),started=Date.now()
   const selected=accounts.filter(a=>a.n==='X'),expected=selected.length===1?selected[0].id:null
   let state={}
@@ -584,10 +601,14 @@ shareAnalytics.onclick=async()=>{
      const frame=inspectAnalyticsFrame(ocrWords(result.data.tsv))
      if(frame?.handle&&expected&&frame.handle.toLowerCase()!==expected.toLowerCase())throw Error('The shared X account does not match your added profile.')
      state=mergeFrame(state,frame,expected)
+     setConnectionProgress(scannedTasks(state))
      if(state.invalid)connectProgress.textContent='Metrics changed during capture. Return to the 7D overview to rescan.'
      else if(state.complete){
       applyFreefallCapture({version:1,source:'browser',handle:state.handle,week:state.metrics,quarter:null,frames:state.frames,observed:Date.now()})
-      connectDialog.close();return
+      setConnectionProgress(connectionTasks)
+      connectProgress.textContent='X connected. Your worth card is ready.'
+      shareAnalytics.hidden=true;$('#openAnalytics').hidden=true;connectionDone.hidden=false
+      connectionDone.focus();return
      }else if(state.range7)connectProgress.textContent='Seven-day view confirmed. Scroll down to impressions, likes, replies and reposts.'
      else connectProgress.textContent='Show your X account overview with all seven daily chart dates visible.'
     }
