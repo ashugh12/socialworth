@@ -17,7 +17,7 @@ function seed(host,platform,handle,worth){
 seed('github.com','GitHub','sample',112)
 seed('dev.to','DEV Community','sample',84)
 seed('github.com','GitHub','nova',121)
-migrate(2);migrate(3)
+migrate(2);migrate(3);migrate(4)
 const DB={
  prepare(sql){
   const q=db.prepare(sql)
@@ -29,7 +29,7 @@ const ctx={waitUntil(p){p.catch(console.error)}}
 let bio=''
 globalThis.fetch=async(url)=>Response.json({bio,summary:bio,followers:10,login:'sample'})
 async function request(body,query='',status=200){
- const r=await app.fetch(new Request('https://example.com/api/leaderboard'+query,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),{DB},ctx)
+ const r=await app.fetch(new Request('https://example.com/api/leaderboard'+query,body?{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://example.com'},body:JSON.stringify(body)}:{}),{DB},ctx)
  const data=await r.json()
  assert.equal(r.status,status,JSON.stringify(data).slice(0,240))
  return data
@@ -73,7 +73,8 @@ async function connected(body,status=200,origin=creatorOrigin){
 }
 assert.deepEqual(db.prepare('PRAGMA table_info(connected_x_scores)').all().map(x=>x.name),['username','worth'])
 await connected({username:'Fixture',worth:63.8,impressions:6700},400)
-await connected({username:'Fixture',worth:300},400)
+await connected({username:'Fixture',worth:300})
+await connected({username:'TooHigh',worth:1000001},400)
 await connected({username:'Fixture',worth:63.8},403,'https://unrelated.example')
 await connected({username:'Fixture',worth:63.8})
 await connected({username:'fixture',worth:64})

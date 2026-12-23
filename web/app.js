@@ -155,4 +155,4 @@ mergeRates(extraRates)
 if(!state.unitMode)state.unitMode=(state.manual||state.currency!=='INR')?'fixed':'auto'
 if(state.unitMode==='auto')state.currency=autoUnit()
 setupGallery();render();document.fonts.ready.then(card);boot()
-fetch('https://api.frankfurter.dev/v2/rates?base=USD',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(x=>{if(Array.isArray(x)){mergeRates(x.filter(r=>Intl.supportedValuesOf('currency').includes(r.quote)));render()}}).catch(()=>{})
+fetch('https://api.frankfurter.dev/v2/rates?base=USD',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(x=>{const rows=Array.isArray(x)?x:Object.entries(x.rates||{}).map(([quote,rate])=>({quote,rate,date:x.date,base:x.base||'USD'}));mergeRates(rows.filter(r=>Intl.supportedValuesOf('currency').includes(r.quote)));render()}).catch(()=>{})

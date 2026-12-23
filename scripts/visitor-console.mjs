@@ -125,7 +125,7 @@ export async function handleVisitors(req,res,path){
   let data;try{data=JSON.parse(await body(req))}catch{json(res,400,{});return true}
   if(typeof data.browser!=='string'||! /^[a-f0-9]{32}$/.test(data.browser)){json(res,400,{});return true}
   const key=digest(data.browser).toString('hex')
-  try{await put('visitors/'+key+'.json','{}',{access:'private',contentType:'application/json',addRandomSuffix:false})}
+  try{await put('visitors/'+key+'.json','{}',{access:'private',contentType:'application/json',addRandomSuffix:false,ttlDays:90})}
   catch(error){if(!/already exists|overwrite|pathname.*exists/i.test(error.message||''))throw error}
   cached=null;json(res,200,{ok:true});return true
  }

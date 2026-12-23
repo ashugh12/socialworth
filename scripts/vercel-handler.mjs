@@ -1,10 +1,19 @@
 import {handleVisitors} from './visitor-console.mjs'
-import worker,{cleanSnapshot} from '../dist-creator/server/index.js'
+import worker,{cleanSnapshot,priceSnapshot} from '../dist-creator/server/index.js'
 
-const reply=(res,status,value)=>{
+const pricedCards=new Map()
+async function pricedShare(id,raw){
+ const hit=pricedCards.get(id)
+ if(hit&&Date.now()-hit.at<120000)return hit.card
+ const card=await priceSnapshot(cleanSnapshot(raw))
+ pricedCards.set(id,{at:Date.now(),card})
+ if(pricedCards.size>200)pricedCards.delete(pricedCards.keys().next().value)
+ return card
+}
+const reply=(res,status,value,cache='no-store')=>{
  res.statusCode=status
  res.setHeader('Content-Type','application/json;charset=utf-8')
- res.setHeader('Cache-Control','no-store')
+ res.setHeader('Cache-Control',cache)
  res.end(JSON.stringify(value))
 }
 export default async function handler(req,res){
@@ -22,14 +31,15 @@ export default async function handler(req,res){
    if(req.headers.origin!==origin)return reply(res,403,{})
    let raw=''
    for await(const chunk of req){raw+=chunk;if(raw.length>8192)return reply(res,413,{})}
-   const card=cleanSnapshot(JSON.parse(raw))
+   const card=await priceSnapshot(cleanSnapshot(JSON.parse(raw)))
    const id='s'+Buffer.from(JSON.stringify(card)).toString('base64url')
+   pricedCards.set(id,{at:Date.now(),card})
    return reply(res,200,{id})
   }
   if(path.startsWith('/api/cards/')&&req.method==='GET'){
    const id=path.slice('/api/cards/'.length)
    if(!/^s[A-Za-z0-9_-]{10,16000}$/.test(id))return reply(res,404,{})
-   return reply(res,200,cleanSnapshot(JSON.parse(Buffer.from(id.slice(1),'base64url').toString())))
+   return reply(res,200,await pricedShare(id,JSON.parse(Buffer.from(id.slice(1),'base64url').toString())),'private,max-age=30')
   }
   const headers=new Headers()
   for(const [key,value] of Object.entries(req.headers))if(value!=null)headers.set(key,Array.isArray(value)?value.join(','):value)

@@ -18,16 +18,16 @@ const sources=[
  xpublic,
  socialpublic,
  await fs.readFile(path.join(root,cards?'creator/worker.js':'server/ranking.js'),'utf8')
-].join('\n')+(cards&&process.argv.includes('--vercel')?'\nexport {cleanSnapshot};':cards&&process.argv.includes('--local-metrics')?'\nexport {rankMetric,xSample,filmItems,analyzeLinks,handleMcp,analyzeProfile};':'')
+].join('\n')+(cards&&process.argv.includes('--vercel')?'\nexport {cleanSnapshot,priceSnapshot};':cards&&process.argv.includes('--local-metrics')?'\nexport {rankMetric,xSample,filmItems,analyzeLinks,handleMcp,analyzeProfile};':'')
 await fs.mkdir(dest+'/server',{recursive:true})
 await fs.mkdir(dest+'/client',{recursive:true})
 if(cards)await fs.writeFile(dest+'/client/freefall-market.js',"export {estimateFreefall} from './x-worth.js'\n")
 if(cards){
  const files='brand/mark.svg inter.woff2 font-license.txt fonts icons LICENSE.md higgsfield.mjs HIGGSFIELD-LICENSE.txt ocr word2vec-license.txt'.split(' ')
  for(const f of files)await fs.cp('web/'+f,dest+'/client/'+f,{recursive:true})
- for(const f of ['artwork.js','tech-film.js','tech-public.js','social-film.js','cinema-camera.js','cinematic-score.js','presence.js','home.js','home.css','wan-film.js','agent-insights.js','freefall-card.js','x-worth.js','draft-cache.js','mp4-export.js','mp4-worker.js','browser-x.js','credits.txt','ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
+ for(const f of ['artwork.js','tech-film.js','tech-public.js','social-film.js','cinema-camera.js','cinematic-score.js','presence.js','home.js','home.css','wan-film.js','agent-insights.js','freefall-card.js','x-worth.js','draft-cache.js','mp4-export.js','mp4-worker.js','mp4-mux.js','fast-export.js','browser-x.js','credits.txt','ronin.jpg','nova.jpg','creator.js','world.js','recover.js','lexicon.js','creator.css','ocr-read.js','index.html'])await fs.copyFile('creator/'+f,dest+'/client/'+f)
 }else await fs.cp('web',dest+'/client',{recursive:true})
-await build({stdin:{contents:sources,resolveDir:root,sourcefile:'ranking-entry.js'},bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:dest+'/server/index.js',external:['canvas'],minify:false,define:{'process.env.NODE_ENV':'"production"'}})
+await build({stdin:{contents:sources,resolveDir:root,sourcefile:'ranking-entry.js'},bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:dest+'/server/index.js',external:['canvas'],minify:true,define:{'process.env.NODE_ENV':'"production"'}})
 
 if(cards){
  const require=createRequire(import.meta.url),coreDir=path.dirname(require.resolve('@ffmpeg/core'))

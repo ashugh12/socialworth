@@ -26,6 +26,13 @@ function rankMetric(x){
  if(!Number.isFinite(estimate.raw)||estimate.raw<0)throw Error('Insufficient measurable public activity.')
  return Math.round(estimate.raw*100)/100
 }
+function estimatePublicX(sample){
+ if(!sample||![sample.views,sample.likes,sample.replies,sample.reposts].every(v=>Number.isFinite(v)&&v>=0))return null
+ const impressions=sample.views,interactions=sample.likes+sample.replies+sample.reposts
+ const rate=impressions>0?interactions/impressions:0
+ const monthly=impressions*30/7
+ return Math.round((monthly/1000*8.04*(1+Math.min(.5,rate))+Number.EPSILON)*100)/100
+}
 async function measure(profile){
  let info,scope
  if(profile.live){
@@ -33,13 +40,15 @@ async function measure(profile){
   scope='Public API'
  }else{
   const page=await readPublicSocial(profile)
-  if(page.blocked||!page.xRows?.length)throw Error(profile.n+' did not expose recent public performance metrics. Try another profile.')
+  if(page.blocked||(!page.xRows?.length && !(page.audience>0)))throw Error(profile.n+' did not expose recent public performance metrics. Try another profile.')
   info={...profile,a:page.audience,checked:new Date().toISOString(),e:0,xRows:page.xRows,scan:page.scan,reachOnly:true}
-  scope='Partial public activity'
+  scope=page.xRows?.length?'Visible activity':'Audience only'
  }
  const sample=xSample(info)
  const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,repositoryStars:info.track?.stars??null}
- return {worth:rankMetric(info),scope,summary}
+ const worth=profile.n==='X'?estimatePublicX(sample):rankMetric(info)
+ if(!Number.isFinite(worth))throw Error('Insufficient measurable public activity.')
+ return {worth,scope,summary}
 }
 function json(value,status=200){
  return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}})
@@ -215,14 +224,14 @@ async function verifyClaim(env,body){
 
 // Private browser captures supply exactly these two creator-reported fields.
 // The score is not verified ownership or an independently measured X profile.
-const creatorOrigin='https://socialworth-cards.dotingferry32.chatgpt.site'
+const creatorOrigins=new Set(['https://socialworth-cards.dotingferry32.chatgpt.site','https://socialworth-six.vercel.app'])
 async function connectedXLeaderboard(request,env){
  const origin=request.headers.get('Origin'),same=new URL(request.url).origin
  const headers={'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store','Vary':'Origin'}
- if(origin===creatorOrigin)headers['Access-Control-Allow-Origin']=creatorOrigin
+ if(creatorOrigins.has(origin))headers['Access-Control-Allow-Origin']=origin
  const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers})
  if(request.method==='OPTIONS'){
-  if(origin!==creatorOrigin)return respond({error:'Origin not allowed'},403)
+  if(!creatorOrigins.has(origin))return respond({error:'Origin not allowed'},403)
   return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}})
  }
  if(request.method==='GET'){
@@ -230,10 +239,10 @@ async function connectedXLeaderboard(request,env){
   return respond({rows:data.results||[]})
  }
  if(request.method!=='POST')return respond({error:'Method not allowed'},405)
- if(origin!==creatorOrigin&&origin!==same)return respond({error:'Submit from Socialworth.'},403)
+ if(!creatorOrigins.has(origin)&&origin!==same)return respond({error:'Submit from Socialworth.'},403)
  if(!request.headers.get('Content-Type')?.startsWith('application/json')||Number(request.headers.get('Content-Length'))>256)return respond({error:'Invalid score'},400)
  let body;try{const input=await request.text();if(input.length>256)throw Error();body=JSON.parse(input)}catch{return respond({error:'Invalid score'},400)}
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='username,worth'||typeof body.username!=='string'||!(/^[a-z0-9_]{1,15}$/i.test(body.username))||typeof body.worth!=='number'||!Number.isFinite(body.worth)||body.worth<0||body.worth>190)return respond({error:'Only a valid X username and estimated worth are accepted.'},400)
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='username,worth'||typeof body.username!=='string'||!(/^[a-z0-9_]{1,15}$/i.test(body.username))||typeof body.worth!=='number'||!Number.isFinite(body.worth)||body.worth<0||body.worth>1e6)return respond({error:'Only a valid X username and estimated worth are accepted.'},400)
  const worth=Math.round(body.worth*100)/100
  await env.DB.prepare('INSERT INTO connected_x_scores(username,worth) VALUES(?,?) ON CONFLICT(username) DO UPDATE SET worth=excluded.worth').bind(body.username,worth).run()
  return respond({username:body.username,worth})
@@ -252,7 +261,7 @@ async function leaderboard(request,env,ctx){
  }
  if(request.method!=='POST')return json({error:'Method not allowed'},405)
  const origin=request.headers.get('Origin')
- if(origin&&origin!==url.origin)return json({error:'Submit from Socialworth.'},403)
+ if(origin!==url.origin)return json({error:'Submit from Socialworth.'},403)
  if(!(request.headers.get('Content-Type')||'').includes('application/json'))return json({error:'Submit a profile URL.'},415)
  const input=await request.text()
  if(input.length>1500)return json({error:'Request too long.'},400)

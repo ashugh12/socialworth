@@ -5,6 +5,7 @@ import app from '../dist-creator/server/index.js'
 const db=new DatabaseSync(':memory:')
 db.exec(fs.readFileSync('./creator/0000_cards.sql','utf8'))
 const DB={prepare(sql){return {bind(...args){let st=db.prepare(sql);return {first:()=>st.get(...args),run:()=>st.run(...args)}}}},batch:qs=>qs.map(q=>q.run())}
+globalThis.fetch=async()=>new Response('unavailable',{status:503})
 const origin='https://example.invalid',owner='owner@example.invalid',room='/visitor-console'
 async function call(path,data,identity='',code=200){
  const r=await app.fetch(new Request(origin+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json',origin,'oai-authenticated-user-email':identity},body:JSON.stringify(data)}),{DB,ANALYTICS_OWNER:owner})

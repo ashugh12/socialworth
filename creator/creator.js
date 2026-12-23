@@ -8,9 +8,8 @@ import {cinematicScore,soundtracks} from './cinematic-score.js'
 import {startPresence} from './presence.js'
 import {toMp4,shareDestinations} from './mp4-export.js'
 import {developerShot} from './tech-film.js'
-import {compose,atmosphere,world} from './world.js'
+import {compose,atmosphere,world,lexiconReady} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
-import {originalAvatar} from './generator.js'
 import {wanAvailable,animateInspiration,coverMotion,releaseMotion} from './wan-film.js'
 import {portfolioWorth,portfolioInsights,profileInsight} from './agent-insights.js'
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
@@ -41,8 +40,21 @@ const accounts=[]
 let back=false,model={id:'midnight',worth:1280,scope:'Sample'},style=0,shift=0,direction
 const styles=['Ronin','Nova']
 let artworkVersion=2,portraitIndex=0,generated=false
-const generatedImage=new Image();let generatedKey=''
-const sheets=Array.from({length:7},(_,i)=>{const img=new Image();img.src=i===6?'art/celebrity-icons.png':i===5?'art/tech-icons.jpg':'art/collection-'+i+'.jpg';return img})
+const generatedImage=new Image();let generatedKey='',makeAvatar=null
+const sheets=Array.from({length:7},(_,i)=>({img:new Image(),src:i===6?'art/celebrity-icons.png':i===5?'art/tech-icons.jpg':'art/collection-'+i+'.jpg',loaded:false}))
+function loadSheet(index){
+ const sheet=sheets[index]
+ if(!sheet.loaded){
+  sheet.img.src=sheet.src
+  sheet.loaded=true
+  sheet.img.addEventListener('load',()=>{if(!session)draw(paused?frozen/11000:((performance.now()-clock)%11000)/11000)},{once:true})
+ }
+ return sheet.img
+}
+async function avatarFor(prompt,value){
+ makeAvatar??=(await import('./generator.js')).originalAvatar
+ return makeAvatar(prompt,value)
+}
 const assets=['ronin.jpg','nova.jpg','brand/mark.svg'].map(src=>{const img=new Image();img.src=src;return img})
 const iconName=n=>n==='DEV Community'?'devdotto':n.toLowerCase()
 const money=v=>v==null?'—':v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(v)?0:2})
@@ -70,7 +82,7 @@ function fetchTech(account){
  }
  return techCache.get(account.u)
 }
-const socialPlatforms=new Set(['X','LinkedIn','Instagram','Reddit'])
+const socialPlatforms=new Set(['X','LinkedIn','Instagram','Reddit','YouTube','Threads','TikTok'])
 const socialTasks=new Map(),verifiedCaptures=new Map()
 const socialAccounts=()=>{
  const found=new Set()
@@ -116,7 +128,7 @@ function beginSocial(account){
    let data={posts:account.film?.posts||[],comments:[],summary:account.summary||{},source:account.film?.source}
    const archiveFallback=account.n==='Reddit'?import('./social-recover.js').then(({recoverFilm})=>recoverFilm(account)).catch(()=>null):null
    // Use the public listing if the valuation did not already collect usable evidence.
-   if(!data.posts.length||account.n==='Reddit'||account.n==='LinkedIn'||account.n==='Instagram'){
+   if(!data.posts.length||account.n==='Reddit'){
     try{
      const r=await fetch('/api/social-film?url='+encodeURIComponent(account.u),{signal:AbortSignal.timeout(27000)})
      if(r.ok){const next=await r.json();data={posts:next.posts?.length?next.posts:data.posts,comments:next.comments||[],summary:next.summary||data.summary,valuation:next.valuation,source:next.source}}
@@ -156,7 +168,10 @@ function direct(){
  generated=!portraits.some(a=>a.name.toLowerCase()===p)&&(/\b(original|custom|pixel|robot|android|avatar|8.bit|terminal)\b/i.test(p)||!!(p&&!direction.flags.size&&!portraits.some(a=>a.name.toLowerCase().split(' ').some(w=>w.length>3&&p.includes(w)))))
  if(generated){
   const key=p+seed
-  if(generatedKey!==key){generatedKey=key;generatedImage.src=originalAvatar(p,seed);generatedImage.onload=()=>{if(paused&&!session)draw(.48)}}
+  if(generatedKey!==key){
+   generatedKey=key
+   avatarFor(p,seed).then(src=>{if(generatedKey!==key)return;generatedImage.src=src;generatedImage.onload=()=>{if(paused&&!session)draw(.48)}}).catch(()=>{})
+  }
  }
  speed=direction.speed
  $('#direction').textContent=generated?'Original character':''
@@ -198,7 +213,7 @@ function face(c,t,reverse,motion){
  }else if(artworkVersion===2){
   c.save()
   world(c,direction,t*.45,0,0)
-  const sheet=sheets[portrait.sheet]
+  const sheet=loadSheet(portrait.sheet)
   if(generated&&generatedImage.naturalWidth){
    c.save();c.globalAlpha=reverse?.26:1
    const z=zoom(t)
@@ -376,7 +391,7 @@ $('#guide').onclick=e=>{if(e.target===$('#guide'))e.target.close()}
 
 function restart(){clock=performance.now();frozen=2900;draw(.48)}
 function state(){ $('#pause').textContent=paused?'▶':'Ⅱ';$('#pause').setAttribute('aria-label',paused?'Play preview':'Pause preview')}
-$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%11000;paused=!paused;if(!paused){spinning=true;updateFlip()}state()}
+$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%11000;paused=!paused;if(!paused){spinning=true;updateFlip();runPreview()}state()}
 function load(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.append(s)})}
 let tools
 async function screenshot(m){
@@ -421,7 +436,7 @@ function refresh(){
  }))
  $('#summary').hidden=!accounts.length
  $('#summary').textContent=accounts.length+' '+(accounts.length===1?'profile':'profiles')+(values.length?' · '+money(model.worth)+' estimated monthly':' · Metrics unavailable')+(accounts.some(a=>a.scope==='Audience only')?' · *Audience only':'')
- showInsights()
+ showInsights();updateConnectPrompt()
  back=false;spinning=accounts.length>0&&!paused;updateFlip();direct()
 }
 function showInsights(){
@@ -451,6 +466,12 @@ function showInsights(){
   }
   if(profile.analysis.length){const derived=document.createElement('p');derived.className='insightDerived';derived.textContent=profile.analysis.join(' · ');card.append(derived)}
   if(profile.topPost){const post=document.createElement('a');post.className='insightPost';post.href=profile.topPost.url;post.target='_blank';post.rel='noopener noreferrer';post.textContent='Top captured post · '+profile.topPost.views.toLocaleString('en-US')+' views';card.append(post)}
+  for(const item of profile.posts||[]){
+   const post=document.createElement(item.url?'a':'p');post.className='insightPost'
+   if(item.url){post.href=item.url;post.target='_blank';post.rel='noopener noreferrer'}
+   post.textContent=item.text||'View public post'
+   card.append(post)
+  }
   source.className='insightSource';source.textContent=[profile.source,profile.coverage].filter(Boolean).join(' · ')
   card.append(action,source);return card
  }))
@@ -475,7 +496,11 @@ async function refreshMonitor(){
  if(!monitored||monitorBusy)return
  monitorBusy=true;$('#monitorTimestamp').textContent='Checking public activity…'
  try{
-  const updated=await lookup(monitored.u)
+  const response=await fetch('/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:monitored.u}),signal:AbortSignal.timeout(36000)})
+  const updated=await response.json()
+  if(!updated.n||!updated.id||!updated.u)throw Error()
+  if(updated.n==='X'&&updated.worth==null&&monitored.worth==null)await screenshot(updated).catch(()=>{})
+  if(!updated.film?.posts?.length)await extractProfileContent(updated)
   if(!monitored||updated.u.toLowerCase()!==monitored.u.toLowerCase())return
   if(monitored.scope==='Connected X analytics'){monitorEvidence();$('#monitorTimestamp').textContent='Connect X again to refresh your analytics.';return}
   if(updated.worth!=null||monitored.worth==null){Object.assign(monitored,updated);refresh()}
@@ -556,9 +581,8 @@ function renderXConnection(){
  connectButton.title=account?'X connected. Click to refresh analytics.':'Connect your X analytics';connectButton.setAttribute('aria-label',connectButton.title)
  if(!account){connectionState.textContent='';link.hidden=true;return}
  const date=new Date(account.summary?.observed||0).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
- const rank=account.rankStatus==='saved'?' · On leaderboard':account.rankStatus==='pending'?' · Saving rank…':account.rankStatus==='failed'?' · Ranking unavailable':''
- connectionState.textContent='@'+account.id+' · Captured '+date+(draftSaved?' · Saved on device':' · Browser storage unavailable')+rank
- link.hidden=account.rankStatus!=='saved'
+ connectionState.textContent='@'+account.id+' · Captured '+date+(draftSaved?' · Saved on device':' · Browser storage unavailable')+' · Stays on this device'
+ link.hidden=true
 }
 function publishConnectedRank(account){
  account.rankStatus='pending';updateShare()
@@ -570,14 +594,14 @@ function publishConnectedRank(account){
   if(accounts.includes(account)){account.rankStatus='saved';updateShare()}
  }).catch(()=>{if(accounts.includes(account)){account.rankStatus='failed';updateShare()}})
 }
-function applyFreefallCapture(evidence){
+function applyFreefallCapture(evidence,{rank=false}={}){
  const account=freefallAccount(evidence,estimateFreefall)
  const index=accounts.findIndex(a=>a.u.toLowerCase()===account.u.toLowerCase())
  if(index>=0)accounts[index]=account
  else if(accounts.length<12)accounts.push(account)
  else throw Error('Your card already has 12 profiles.')
- account.rankStatus='pending';refresh();msg.textContent=''
- publishConnectedRank(account)
+ account.rankStatus=rank?'pending':null;refresh();msg.textContent=''
+ if(rank)publishConnectedRank(account)
 }
 function stopBrowserCapture(){
  const run=captureRun;if(!run)return
@@ -597,6 +621,7 @@ async function startXScanner(){
  try{return await Promise.race([worker,new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('The X scanner could not start. Check your connection and try again.'))},30000)})])}
  finally{clearTimeout(timer)}
 }
+$('#promptConnect').onclick=()=>connectButton.click()
 connectButton.onclick=()=>{
  if(busy)return
  const connected=connectedAccount()
@@ -701,7 +726,7 @@ function importFreefallCapture(){
  if(!location.hash.startsWith('#freefall='))return
  const fragment=location.hash
  history.replaceState(history.state,'',location.pathname+location.search)
- try{applyFreefallCapture(decodeFreefall(fragment))}catch(error){msg.textContent=error.message||'Freefall capture could not be read.'}
+ try{applyFreefallCapture(decodeFreefall(fragment),{rank:false});msg.textContent='Freefall capture loaded. This card stays on this device until you create a share link.'}catch(error){msg.textContent=error.message||'Freefall capture could not be read.'}
 }
 link.onpaste=e=>{
  const raw=e.clipboardData?.getData('text/plain')
@@ -718,15 +743,49 @@ async function lookup(raw){
  const response=await fetch('/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),signal:AbortSignal.timeout(36000)})
  const next=await response.json()
  if(!next.n||!next.id||!next.u)throw Error()
+ const jobs=[]
  if(next.worth==null&&['GitHub','GitLab','Bluesky','Mastodon','DEV Community'].includes(next.n)){
-  try{const {recover}=await import('./recover.js');await recover(next)}catch{}
+  jobs.push(import('./recover.js').then(({recover})=>recover(next)).catch(()=>{}))
  }
  if(next.n==='X'){
- if(next.worth==null)await screenshot(next).catch(()=>{})
- const handle=new URL(url).pathname.split('/').filter(Boolean)[0]?.replace(/^@/,'')
- if(handle?.toLowerCase()===next.id)next.id=handle
+  const handle=new URL(url).pathname.split('/').filter(Boolean)[0]?.replace(/^@/,'')
+  if(handle?.toLowerCase()===next.id)next.id=handle
+  if(next.worth==null)jobs.push(screenshot(next).catch(()=>{}))
  }
+ jobs.push(extractProfileContent(next))
+ await Promise.all(jobs)
+ if(next.n==='X'&&next.worth==null)next.scope='Public X data unavailable'
  return next
+}
+const extractPlatforms=new Set(['X','LinkedIn','Instagram','Reddit','YouTube','Threads','TikTok'])
+async function extractProfileContent(account){
+ if(account.n==='GitHub'){
+  try{
+   const data=await fetchTech(account)
+   const posts=(data?.projects||[]).slice(0,4).map(p=>({text:[p.name,p.language].filter(Boolean).join(' · '),url:p.url,likes:Number.isFinite(p.stars)?p.stars:null}))
+   if(data?.snippet?.lines?.length)posts.push({text:data.snippet.lines.slice(0,3).join(' '),url:data.snippet.url||account.u})
+   if(posts.length)account.film={source:'GitHub public projects',posts:posts.slice(0,4)}
+  }catch{}
+  return
+ }
+ if(!extractPlatforms.has(account.n)||account.film?.posts?.length)return
+ try{
+  const response=await fetch('/api/social-film?url='+encodeURIComponent(account.u),{signal:AbortSignal.timeout(27000)})
+  if(!response.ok)return
+  const data=await response.json()
+  if(data.posts?.length)account.film={posts:data.posts,source:data.source}
+  if(data.summary){
+   account.summary=account.summary||{}
+   for(const key of ['audience','posts','likes','replies','reposts','views'])if(account.summary[key]==null&&data.summary[key]!=null)account.summary[key]=data.summary[key]
+  }
+  if(account.worth==null&&Number.isFinite(data.valuation?.worth)){account.worth=data.valuation.worth;account.scope=data.valuation.scope}
+ }catch{}
+}
+function updateConnectPrompt(){
+ const prompt=$('#connectPrompt')
+ if(!prompt||guest)return
+ const needs=accounts.some(a=>a.n==='X'&&a.scope!=='Connected X analytics'&&a.worth==null)&&!connectedAccount()
+ prompt.hidden=!needs
 }
 $('#lookup').onsubmit=async e=>{
  e.preventDefault();clearTimeout(auto);if(busy)return
@@ -743,20 +802,27 @@ $('#lookup').onsubmit=async e=>{
  if(row.status==='rejected'){errors++;continue}
  const next=row.value
  const at=accounts.findIndex(a=>a.u.toLowerCase()===next.u.toLowerCase())
- if(at>=0){if(accounts[at].scope!=='Connected X analytics'&&(next.worth!=null||accounts[at].worth==null))accounts[at]=next;duplicate++}
+ if(at>=0){if(accounts[at].scope!=='Connected X analytics'&&(next.worth!=null||accounts[at].worth==null||next.film?.posts?.length))accounts[at]=next;duplicate++}
  else if(accounts.length<12){accounts.push(next);added++}
  else extra++
  }
  refresh()
  }
  if(added||duplicate)link.value=''
- msg.textContent=[duplicate?'Already added.':'',errors?errors+' unreadable.':'',extra?'Maximum 12 profiles.':''].filter(Boolean).join(' ')
+ const needsConnect=accounts.some(a=>a.n==='X'&&a.scope!=='Connected X analytics'&&a.worth==null)
+ const extracted=accounts.some(a=>a.film?.posts?.length)
+ const xPosts=accounts.some(a=>a.n==='X'&&a.film?.posts?.length)
+ msg.textContent=[duplicate?'Already added.':'',errors?errors+' unreadable.':'',extra?'Maximum 12 profiles.':'',extracted&&!needsConnect?'Public profile content extracted.':'',needsConnect?(xPosts?'Public X metrics are unavailable. Visible posts were kept. Connect X on this device if you want to price this card.':'Public X data is unavailable. Connect X on this device if you want to price this card.'):''].filter(Boolean).join(' ')
+ updateConnectPrompt()
  }finally{busy=false;link.readOnly=false;$('#record').disabled=$('#saveImage').disabled=$('#add').disabled=false;updateShare()}
 }
 
-const readyArt=Promise.allSettled([...assets,...sheets,...Object.values(logos)].map(img=>img.decode()))
+const readyArt=Promise.allSettled([...assets,...Object.values(logos)].map(img=>img.decode()))
 async function ensureArt(){
- const required=[artworkVersion===2?(generated?generatedImage:sheets[portraits[portraitIndex].sheet]):assets[style],assets[2],...accounts.map(a=>logos[iconName(a.n)])]
+ if(artworkVersion===2&&generated&&!generatedImage.naturalWidth){
+  generatedImage.src=await avatarFor(promptBox.value.trim().toLowerCase(),seed)
+ }
+ const required=[artworkVersion===2?(generated?generatedImage:loadSheet(portraits[portraitIndex].sheet)):assets[style],assets[2],...accounts.map(a=>logos[iconName(a.n)])]
  await Promise.all(required.map(async img=>{
  if(img.naturalWidth)return
  try{await img.decode()}catch{img.src=img.src;await img.decode()}
@@ -765,10 +831,13 @@ async function ensureArt(){
 }
 const dialog=$('#film'),player=$('#player'),hint=$('#hint'),progress=$('#progress')
 let session,videoURL
-const wanReady=wanAvailable().then(ready=>{
- if(ready){$('#record').title='Create cinematic video';$('#record').setAttribute('aria-label','Create cinematic video')}
- return ready
-})
+let wanReady
+function checkWan(){
+ return wanReady??=wanAvailable().then(ready=>{
+  if(ready){$('#record').title='Create cinematic video';$('#record').setAttribute('aria-label','Create cinematic video')}
+  return ready
+ })
+}
 function download(file,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
@@ -782,19 +851,13 @@ function stop(s){
  if(s.audio&&s.audio.state!=='closed')s.audio.close().catch(()=>{})
 }
 $('#close').onclick=()=>dialog.close()
-dialog.onclose=()=>{const prev=session;session=null;stop(prev);player.replaceChildren();$('#shareOptions').hidden=true;$('#shareOptions').dataset.ready='false';if(videoURL)URL.revokeObjectURL(videoURL);$('#save').onclick=$('#share').onclick=null;restart()}
+dialog.onclose=()=>{const prev=session;session=null;stop(prev);player.replaceChildren();$('#shareOptions').hidden=true;$('#shareOptions').dataset.ready='false';if(videoURL)URL.revokeObjectURL(videoURL);$('#save').onclick=$('#share').onclick=null;restart();runPreview()}
 $('#record').onclick=async()=>{
  stopMusicPreview()
  const tech=techAccount(),intro=tech?7:0,seconds=filmSeconds();const s=session={controller:new AbortController()};$('#ready').hidden=true;progress.textContent='Preparing film…';hint.textContent='Keep this tab open.'
  const out=document.createElement('canvas');out.width=720;out.height=1280;player.replaceChildren(out)
  dialog.showModal()
  try{
- s.stream=out.captureStream(30)
- if($('#sound').checked){
- try{s.audio=new AudioContext();await s.audio.resume()
- if(session!==s)return
- s.dest=s.audio.createMediaStreamDestination();s.stream.addTrack(s.dest.stream.getAudioTracks()[0])}catch{s.dest=null}
- }
  await ensureArt();if(session!==s)return
  let techData=null
  if(tech){progress.textContent='Setting the scene…';techData=await fetchTech(tech);if(session!==s)return}
@@ -804,9 +867,8 @@ $('#record').onclick=async()=>{
   progress.textContent='Setting the scene…'
   socialStages=await Promise.all(socialAccounts().map(beginSocial))
   if(session!==s)return
-  refresh()
  }
- const wan=await wanReady
+ const wan=await checkWan()
  if(wan){
   if(session!==s)return
   progress.textContent='Creating your scene…';hint.textContent='Good things take a moment.'
@@ -814,19 +876,9 @@ $('#record').onclick=async()=>{
   catch{if(session!==s)return;s.wanUnavailable=true}
   if(session!==s){stop(s);return}
  }
- hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+'Keep this tab open for '+seconds+' seconds.'
  const socialCard=document.createElement('canvas')
  socialCard.width=720;socialCard.height=1280
  const socialCtx=socialCard.getContext('2d')
-
- const formats=s.dest?['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
- const type=formats.find(t=>MediaRecorder.isTypeSupported(t))
- if(!type)throw Error()
- const rec=s.rec=new MediaRecorder(s.stream,{mimeType:type,videoBitsPerSecond:6000000}),parts=[]
- const result=new Promise((ok,fail)=>{
- rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
- rec.onerror=fail;rec.onstop=()=>parts.length?ok():fail()
- })
  const g=out.getContext('2d')
  function render(t){
   const elapsed=t*seconds
@@ -847,9 +899,37 @@ $('#record').onclick=async()=>{
    hue:direction.h||260
   })
  }
+ const score=$('#sound').checked?{seed,track:musicTrack,cardStart:techData?intro:0,cardSpan:seconds-(techData?intro:0)-socialStages.length*5,socialSpan:socialStages.length*5}:null
+ let blob=null
+ try{
+  const {canFastExport,exportFilm}=await import('./fast-export.js')
+  if(await canFastExport({audio:!!score})){
+   hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+'Exporting as fast as this device allows.'
+   blob=await exportFilm({canvas:out,seconds,render,score,signal:s.controller.signal,onProgress:p=>{if(session===s)progress.textContent='Exporting · '+Math.floor(p*100)+'%'}})
+  }
+ }catch(error){
+  if(error?.name==='AbortError'||session!==s)throw error
+  blob=null
+ }
+ if(!blob){
+ hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+'Keep this tab open for '+seconds+' seconds.'
+ s.stream=out.captureStream(30)
+ if(score){
+ try{s.audio=new AudioContext();await s.audio.resume()
+ if(session!==s)return
+ s.dest=s.audio.createMediaStreamDestination();s.stream.addTrack(s.dest.stream.getAudioTracks()[0])}catch{s.dest=null}
+ }
+ const formats=s.dest?['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
+ const type=formats.find(t=>MediaRecorder.isTypeSupported(t))
+ if(!type)throw Error()
+ const rec=s.rec=new MediaRecorder(s.stream,{mimeType:type,videoBitsPerSecond:6000000}),parts=[]
+ const result=new Promise((ok,fail)=>{
+ rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+ rec.onerror=fail;rec.onstop=()=>parts.length?ok():fail()
+ })
  render(0)
  rec.start();const start=performance.now()
- if(s.dest)cinematicScore(s.audio,s.dest,seconds,{seed,track:musicTrack,cardStart:techData?intro:0,cardSpan:seconds-(techData?intro:0)-socialStages.length*5,socialSpan:socialStages.length*5})
+ if(s.dest)cinematicScore(s.audio,s.dest,seconds,score)
  function tick(){
  if(session!==s||rec.state!=='recording')return
  const t=Math.min(1,(performance.now()-start)/(seconds*1000))
@@ -861,11 +941,12 @@ $('#record').onclick=async()=>{
  tick();await result
  if(session!==s)return
  const mime=rec.mimeType.split(';')[0]
- let blob=new Blob(parts,{type:mime})
+ blob=new Blob(parts,{type:mime})
  if(mime!=='video/mp4'){
   progress.textContent='Finishing MP4…';hint.textContent='Converting on your device.'
   blob=await toMp4(blob,{signal:s.controller.signal,onProgress:p=>{if(session===s)progress.textContent='Finishing MP4 · '+Math.floor(p*100)+'%'}})
   if(session!==s)return
+ }
  }
  const file=new File([blob],'Socialworth-'+model.id+'-'+(artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+'.mp4',{type:'video/mp4'})
  const video=document.createElement('video');video.src=videoURL=URL.createObjectURL(file);video.playsInline=video.controls=video.loop=true;video.muted=true
@@ -901,15 +982,24 @@ $('#record').onclick=async()=>{
  for(const id of ['#shareX','#shareLinkedIn'])$(id).onclick=()=>{if(!$(id).hasAttribute('href'))return;download(file,file.name)}
  options.dataset.ready='false'
  $('#ready').hidden=false
- hint.textContent=s.dest?'Unmute to hear the beat.':''
+ hint.textContent=score?'Unmute to hear the beat.':''
  }catch{if(session===s){progress.textContent='Video unavailable';hint.textContent='Please try again or save your card as an image.'}}
  finally{stop(s)}
 }
-let last=0
+let last=0,previewFrame=0
 function preview(now){
- if(direction&&!session&&!paused&&now-last>40){last=now;draw(((now-clock)%11000)/11000)}
- requestAnimationFrame(preview)
+ previewFrame=0
+ if(document.hidden||session||paused)return
+ if(direction&&now-last>40){last=now;draw(((now-clock)%11000)/11000)}
+ previewFrame=requestAnimationFrame(preview)
 }
+function runPreview(){
+ if(!previewFrame&&!document.hidden&&!session&&!paused)previewFrame=requestAnimationFrame(preview)
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(previewFrame){cancelAnimationFrame(previewFrame);previewFrame=0}}
+ else runPreview()
+})
 const cardId=new URLSearchParams(location.search).get('c')
 const guest=cardId!==null
 let spinning=!paused,frameState=null,lastLink='',lastKey='',publishing=false
@@ -1065,13 +1155,19 @@ function zoom(t){
  return 1+Number(strength.value)*.0042*values[camera.selectedIndex]
 }
 function snapshot(){
- return JSON.stringify({accounts:accounts.map(({id,n,u,worth,scope})=>({id,n,u,worth,scope})),theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value)})
+ return JSON.stringify({accounts:accounts.map(({id,n,u,worth,scope,summary})=>({id,n,u,worth,scope,...(scope==='Connected X analytics'?{summary}:{})})),theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value)})
 }
+let draftTimer=0
 function saveCreatorDraft(){
  const shareId=lastLink&&lastKey===snapshot()?new URL(lastLink,location.origin).searchParams.get('c'):null
  draftSaved=writeDraft({version:1,accounts,theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value),shareId})
  renderXConnection()
 }
+function scheduleDraft(){
+ clearTimeout(draftTimer)
+ draftTimer=setTimeout(saveCreatorDraft,350)
+}
+addEventListener('pagehide',()=>{clearTimeout(draftTimer);if(!guest)saveCreatorDraft()})
 function restoreCreatorDraft(){
  const draft=readDraft();if(!draft)return false
  accounts.push(...draft.accounts);promptBox.value=draft.theme;artworkVersion=draft.artworkVersion;variation=draft.variation;sessionSeed=draft.sessionSeed??sessionSeed
@@ -1090,7 +1186,7 @@ function updateShare(){
  $('#shareStatus').textContent=same?'Anyone with this link can view your card.':'Anyone with the link can view your card.'
  $('#publish').parentElement.hidden=!accounts.length
  for(const b of [$('#saveImage'),$('#record')])b.disabled=busy||!accounts.length
- saveCreatorDraft()
+ scheduleDraft()
 }
 $('#publish').onclick=async()=>{
  const key=snapshot()
@@ -1174,9 +1270,8 @@ state();if(guest){visualEffects();showShared()}else{
  if(restored&&accounts.length){refresh();msg.textContent=''}else{direct()}
  selected=portraitIndex;rail();draw(.48)
  const hasFreshCapture=location.hash.startsWith('#freefall=');importFreefallCapture()
- if(restored&&!hasFreshCapture)for(const account of accounts)if(account.scope==='Connected X analytics'&&['pending','failed'].includes(account.rankStatus))publishConnectedRank(account)
  const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}
  const entry=new URLSearchParams(location.search).get('create')
- if(entry==='x')connectButton.click()
- else if(entry==='github'){link.placeholder='Paste your GitHub profile link';msg.textContent='Add your GitHub profile to create its worth card.';link.focus()}
-};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)
+ if(entry==='x'){link.placeholder='Paste your X profile link';msg.textContent='Paste your X profile link. Public activity is extracted when the page exposes it.';link.focus()}
+ else if(entry){link.placeholder='Paste your '+(entry==='github'?'GitHub':'public')+' profile link';msg.textContent='Paste a public profile link to extract its content and create a worth card.';link.focus()}
+};Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));lexiconReady.then(()=>{if(!direction)return;const p=promptBox.value.trim().toLowerCase();direction=compose(p||(style?'neon rain':'fire'),seed,rand);if((paused||document.hidden)&&!session)draw(.48)});runPreview()

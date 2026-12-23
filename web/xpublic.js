@@ -34,7 +34,7 @@ function parsePublicX(html, handle, now = Date.now()) {
       const label = [...article.querySelectorAll(selector)].find(el => el.closest('article') === article)?.getAttribute('aria-label')
       counters[key] = publicCount(label)
     }
-    if (Object.values(counters).some(value => value === null)) continue
+    if (Object.values(counters).every(value => value === null)) continue
     rows.set(match[2], { id: match[2], at, observed: now, ...counters })
     const copy = article.cloneNode(true)
     copy.querySelectorAll('article,button,[role="group"],script,style').forEach(el => el.remove())

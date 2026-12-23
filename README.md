@@ -4,13 +4,14 @@ Create an animated card that estimates monthly sponsorship value from social act
 
 ## Try it locally
 
-Serve the web folder at the root of a local HTTP server.
+The live product is the creator studio. Build it with Node 22 or newer:
 
 ```sh
-python3 -m http.server 8080 --directory web
+npm install
+node scripts/build-worker.mjs --creator --vercel
 ```
 
-Open [localhost](http://localhost:8080/). The card, screenshot reader, Insights and Studio run in your browser. A separate Worker and D1 database power the optional leaderboard.
+Then serve `dist-creator/client` together with the API handler. The older `web/` dashboard remains in the repo for the leaderboard and local experiments.
 
 1. Paste a public X profile link into Card. Socialworth automatically requests a public screenshot from Thum.io and reads it locally with Tesseract.
 2. Open Insights to see sampled post views, likes, replies and reposts. If the capture is blocked or no recent posts are readable, the app reports the gap and preserves any previous estimate.
@@ -106,7 +107,7 @@ The open-source edition uses generated backgrounds and a same-origin leaderboard
 
 ### Private browser X analytics
 
-On a supported desktop browser, click **Connect X**, open X Analytics and sign in, select 7D, then share the X analytics tab using the browser's own permission picker. Scroll to the account overview engagement tiles while the local scanner reads them. The browser uses an adaptation of Freefall's MIT-licensed frame-change gate with the bundled Tesseract WebAssembly OCR. Captured frames, OCR text and analytics remain in the creator’s current browser. Sharing ends as soon as the seven-day card is calculated. No screenshots, session credentials, connector installation or cloud compute are used. Browser-captured estimates are creator-provided. The public leaderboard receives only the username and estimated worth after the capture; full card sharing remains a separate action. The browser remembers the creator’s last analytics capture and card settings in local storage. Refreshing the page restores the card and green connected status without requesting tab-sharing permission again. Choose a fresh capture to update the numbers, or remove the profile to clear its local data.
+Paste a profile link first. Socialworth extracts whatever public content that page exposes. Connect X is optional and stays on this device: click **Connect X** only when you want your own analytics priced. On a supported desktop browser, open X Analytics and sign in, select 7D, then share the X analytics tab using the browser's own permission picker. Scroll to the account overview engagement tiles while the local scanner reads them. The browser uses an adaptation of Freefall's MIT-licensed frame-change gate with the bundled Tesseract WebAssembly OCR. Captured frames, OCR text and analytics remain in the creator’s current browser. Sharing ends as soon as the seven-day card is calculated. No screenshots, session credentials, connector installation or cloud compute are used. Browser-captured estimates are creator-provided and are not published to a public X ranking. Full card sharing remains a separate action. The browser remembers the creator’s last analytics capture and card settings in local storage. Refreshing the page restores the card and green connected status without requesting tab-sharing permission again. Choose a fresh capture to update the numbers, or remove the profile to clear its local data.
 
 ### Connected X with Freefall
 

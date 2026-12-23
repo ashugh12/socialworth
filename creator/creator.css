@@ -133,7 +133,7 @@ header{max-width:1280px;padding:22px 5%}main{min-height:calc(100svh - 95px);padd
 
 /* One-page studio */
 .iconSprite{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
-.srOnly,#connectLabel,#connectionState,#duration,#shareStatus{
+.srOnly{
  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important
 }
 body{background:radial-gradient(ellipse at 72% 43%,#21152f66,transparent 44%),#09090b}
@@ -160,6 +160,9 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
 .connectedCheck{position:absolute;right:-5px;top:-5px;width:15px;height:15px;font-size:10px}
 #message{min-height:0;margin:10px 0 0;font-size:13px}
 #message:empty{display:none}
+#connectPrompt{margin:10px 0 0;padding:12px 13px;border:1px solid #b5aa91;border-radius:12px;background:#fffaf0}
+#connectPrompt p{margin:0 0 8px;color:#5d5747}
+#promptConnect{height:36px;padding:0 12px;border:1px solid #b5aa91;border-radius:11px;background:#f8f3e6;color:#39362b}
 #styleDialog{width:min(92vw,420px);padding:20px}
 #styleDialog input{width:100%;border:1px solid #3b3742;border-radius:12px;background:#202026;padding:14px;outline-offset:2px}
 .styleDialogActions{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
@@ -196,7 +199,7 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
  #lookup{order:1;width:100%;margin:0}
  .studioTools,.xConnection{order:2;margin:10px 4px 0}
  .studioTools button,.xConnection button{width:38px;height:38px;min-width:38px;border-radius:11px}
- #message{order:3;width:100%;text-align:center}
+ #message,#connectPrompt{order:3;width:100%;text-align:center}
  .stage{order:4;width:min(65vw,max(190px,calc((100svh - 340px)*.5625)),300px);margin:14px 36px 0 0;align-self:auto}
  #accounts,#summary{order:5;width:100%}
  #rail{left:calc(100% + 5px);top:13%;gap:3px}
@@ -252,10 +255,7 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
  font-size:14px;font-weight:560;white-space:nowrap
 }
 #connectLabel,#duration,#shareStatus,#connectionState,.buttonLabel{
- position:static!important;width:auto!important;height:auto!important;margin:0!important;clip:auto!important;overflow:visible!important;white-space:nowrap!important
-}
-#duration,#shareStatus,#connectionState{
- position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important
+ position:static!important;width:auto!important;height:auto!important;margin:0!important;clip:auto!important;overflow:visible!important;white-space:normal!important
 }
 #connectedRankLink[hidden],#insightsOpen[hidden]{display:none}
 .studioTools button svg,.stage button svg,#openLink svg,.soundToggle svg,#connectedRankLink svg{width:18px;height:18px;flex:none}
@@ -387,3 +387,4 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
 @media(max-width:430px){#insightList .insightMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #connectionDone{padding:12px 20px}
 #connectDialog .captureActions [hidden]{display:none!important}
+.guest .stage .actions,.guest .stage #shareBox,.guest .studioTools,.guest .xConnection,.guest #rail{display:none}

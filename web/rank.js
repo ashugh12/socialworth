@@ -105,7 +105,7 @@ async function loadRankings(){
   showFilters(result.platforms)
   $('#rankRows').innerHTML=result.rows.length?
    '<div class="rankGrid">'+result.rows.map(row=>rankCard(row)).join('')+'</div>':
-   '<div class="rankEmpty"><strong>First place is open.</strong><p>Submit a public '+esc(platform)+' profile above.</p></div>'
+   '<div class="rankEmpty"><strong>First place is open.</strong><p>Submit a public '+(platform?esc(platform)+' ':'')+'profile above.</p></div>'
  }catch{
   if(ticket===revision)$('#rankRows').textContent='Could not load rankings. Try refreshing.'
  }finally{if(ticket===revision)$('#rankReload').disabled=false}

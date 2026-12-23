@@ -1,8 +1,8 @@
 import {startPresence} from './presence.js'
 const platforms=[
- ['X','x',true],['GitHub','github',true],['LinkedIn','linkedin'],['Instagram','instagram'],
- ['Reddit','reddit'],['Threads','threads'],['YouTube','youtube'],['TikTok','tiktok'],
- ['GitLab','gitlab'],['Bluesky','bluesky'],['Mastodon','mastodon'],['DEV Community','devdotto']
+ ['X','x',true],['GitHub','github',true],['LinkedIn','linkedin',true],['Instagram','instagram',true],
+ ['Reddit','reddit',true],['Threads','threads',true],['YouTube','youtube',true],['TikTok','tiktok',true],
+ ['GitLab','gitlab',true],['Bluesky','bluesky',true],['Mastodon','mastodon',true],['DEV Community','devdotto',true]
 ]
 const grid=document.querySelector('#platformGrid')
 for(const [name,icon,available] of platforms){

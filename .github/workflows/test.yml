@@ -1,0 +1,30 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-fund --no-audit
+      - name: Build creator and ranking workers
+        run: |
+          node scripts/build-worker.mjs --creator --vercel
+          node scripts/build-worker.mjs
+      - name: Run unit tests
+        run: |
+          node scripts/test-x-worth.mjs
+          node scripts/test-browser-x.mjs
+          node scripts/test-connected-x.mjs
+          node scripts/test-draft-cache.mjs
+          node scripts/test-visitor-console.mjs
+          node scripts/test-creator.mjs
+          node scripts/test-ranking.mjs

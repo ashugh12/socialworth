@@ -34,7 +34,7 @@ function parsePublicX(html, handle, now = Date.now()) {
       const label = [...article.querySelectorAll(selector)].find(el => el.closest('article') === article)?.getAttribute('aria-label')
       counters[key] = publicCount(label)
     }
-    if (Object.values(counters).some(value => value === null)) continue
+    if (Object.values(counters).every(value => value === null)) continue
     const body=article.querySelector('[data-testid="tweetText"], .tweet-text')
     const media=[...article.querySelectorAll('img[src]')].map(img=>img.getAttribute('src')).find(src=>src?.includes('pbs.twimg.com/media/'))
     rows.set(match[2], { id: match[2], url:'https://x.com/'+handle+'/status/'+match[2], at, observed: now, ...counters, text:body?.textContent||'', image:media||null })

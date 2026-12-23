@@ -27,20 +27,23 @@ export function profileInsight(account){
   interactions!=null&&s.views>0?`${(100*interactions/s.views).toFixed(2)}% interactions / views`:null
  ].filter(Boolean):[]
  const topPost=account.n==='X'?[...(account.film?.posts||[])].filter(p=>Number.isFinite(p.views)&&/^https:\/\/x\.com\/[a-z0-9_]+\/status\/\d+$/i.test(p.url||'')).sort((a,b)=>b.views-a.views)[0]:null
+ const posts=[...(account.film?.posts||[])].filter(p=>p&&(p.text||p.url)&&p.url!==topPost?.url).slice(0,3).map(p=>({url:/^https:\/\//.test(p.url||'')?p.url:null,text:String(p.text||'').replace(/https?:\/\/\S+/g,'').trim().slice(0,150)||'View public post'}))
  const measured=Number.isFinite(account.worth)
  const detail=account.scope==='Connected X analytics'?'Account analytics captured from your connected X dashboard.':account.n==='GitHub'&&Number.isFinite(s.contributions7d)?`${number(s.contributions7d)} public contributions in the last seven days.`:
   Number.isFinite(s.views)?`${number(s.views)} displayed post views${s.windowDays===7?' on posts from the last seven days':''}.`:
   Number.isFinite(s.posts)?`${number(s.posts)} posts with observable activity.`:
+  posts.length?`${posts.length} public ${posts.length===1?'item':'items'} extracted from this profile.`:
   measured&&scope==='Audience only'?'Audience estimate; recent engagement is unavailable.':measured?'Public profile signals support this estimate.':'Activity unavailable from the current public connection.'
  let action
  if(account.n==='GitHub')action=Number.isFinite(s.contributions7d)&&s.contributions7d>0?'Share a recent project update with a concrete demo.':'Publish a small, useful project update this week.'
  else if(account.scope==='Connected X analytics')action='Keep posting consistently and follow up on discussions that drive replies.'
+ else if(account.n==='X'&&!measured)action='Connect X on this device if you want a priced card from your own analytics.'
  else if(!measured)action='Open the public activity view or use an authorized evidence connector.'
  else if(Number.isFinite(s.views)&&Number.isFinite(s.likes)&&s.views>0)action=topPost?'Build your next post around the topic of your highest-viewed captured post.':'Review your most viewed posts and follow up on the topics that sparked replies.'
  else action='Share a useful post and track its public engagement.'
  const calculation=account.scope==='Connected X analytics'?xWorthBreakdown(s):null
  if(calculation)calculation.source=X_CPM_SOURCE
- return {calculation,platform:account.n,handle:account.id,source:s.source||account.film?.source||scope,detail,action,facts,analysis,coverage:s.coverage||(xMeasured?'Observed public sample':null),topPost:topPost?{url:topPost.url,views:topPost.views,text:topPost.text?.replace(/https?:\/\/\S+/g,'').trim().slice(0,150)||''}:null}
+ return {calculation,platform:account.n,handle:account.id,source:s.source||account.film?.source||scope,detail,action,facts,analysis,coverage:s.coverage||(xMeasured?'Observed public sample':null),topPost:topPost?{url:topPost.url,views:topPost.views,text:topPost.text?.replace(/https?:\/\/\S+/g,'').trim().slice(0,150)||''}:null,posts}
 }
 
 export function portfolioInsights(accounts){

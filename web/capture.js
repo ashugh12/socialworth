@@ -77,7 +77,7 @@ let url=x.u
 if(pending.has(url))return pending.get(url)
 let capture=async()=>{
 let cached=x.n==='X'?null:await snapshotStore('get',url).catch(()=>null)
-if(cached&&!cached.unreadable&&(!structuredSocialPlatforms.has(x.n)||cached.reader===6&&cached.xRows&&Date.now()-cached.at<900000)&&Date.now()-cached.at<3600000)return cached
+if(cached&&!cached.unreadable&&(!structuredSocialPlatforms.has(x.n)||cached.reader===7&&cached.xRows&&Date.now()-cached.at<900000)&&Date.now()-cached.at<3600000)return cached
 let structuredTask=x.n!=='X'&&structuredSocialPlatforms.has(x.n)?readPublicSocial(x).catch(()=>null):Promise.resolve(null)
 let imageTask=(async()=>{
  if(['Reddit','Instagram'].includes(x.n)){const parsed=await structuredTask;if(!parsed||parsed.blocked)return null}

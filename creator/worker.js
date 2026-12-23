@@ -1,4 +1,4 @@
-import {estimatePublicX} from './creator/x-worth.js'
+import {estimatePublicX,estimateFreefall} from './creator/x-worth.js'
 import {portfolioInsights} from './creator/agent-insights.js'
 const DAY=86400000, RETRY=6*3600000
 const supported=['X','GitHub','GitLab','Bluesky','Mastodon','DEV Community','LinkedIn','YouTube','Threads','Reddit','Instagram','TikTok']
@@ -28,15 +28,28 @@ function rankMetric(x){
  if(!Number.isFinite(estimate.raw)||estimate.raw<0)throw Error('Insufficient measurable public activity.')
  return Math.round(estimate.raw*100)/100
 }
+const READ_TTL=120000
+const pageReads=new Map(),analyzed=new Map(),githubFilms=new Map()
+async function cachedPublicSocial(item){
+ const key=item.key||item.u,hit=pageReads.get(key)
+ if(hit?.page&&Date.now()-hit.at<READ_TTL)return hit.page
+ if(hit?.pending)return hit.pending
+ const pending=readPublicSocial(item).then(page=>{pageReads.set(key,{at:Date.now(),page});return page},error=>{pageReads.delete(key);throw error})
+ pageReads.set(key,{at:Date.now(),pending})
+ return pending
+}
 async function measure(profile){
  let info,scope,film=null
  if(profile.live){
   info=await readProfile(profile)
   scope='Public API'
  }else{
-  const page=await readPublicSocial(profile)
-  if(filmPlatforms.has(profile.n))film={posts:filmItems(page.filmPosts||[],profile.n),source:page.source}
-  if(page.blocked||(!page.xRows?.length && !(page.audience>0)))throw Error(profile.n+' did not expose recent public performance metrics. Try another profile.')
+  const page=await cachedPublicSocial(profile)
+  film=publicFilm(page,profile.n)
+  if(page.blocked||(!page.xRows?.length && !(page.audience>0))){
+   if(film?.posts?.length)return {worth:null,scope:'Profile only',summary:{audience:page.audience??null,source:film.source,observed:Date.now()},film}
+   throw Error(profile.n+' did not expose recent public performance metrics. Try another profile.')
+  }
   info={...profile,a:page.audience,checked:new Date().toISOString(),e:0,xRows:page.xRows,scan:page.scan,reachOnly:true}
   scope=page.xRows?.length?'Visible activity':'Audience only'
  }
@@ -44,18 +57,34 @@ async function measure(profile){
  const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,repositoryStars:info.track?.stars??null,activeProjects:info.track?.active??null,windowDays:sample?7:null,activeDays:sample?new Set(info.xRows.map(row=>new Date(row.at).toISOString().slice(0,10))).size:null,coverage:sample?'Visible public sample':null,source:film?.source||scope,observed:Date.now()}
  return {worth:profile.n==='X'?estimatePublicX(sample):rankMetric(info),scope,summary,film}
 }
-function json(value,status=200){
- return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}})
+function publicFilm(page,platform){
+ if(!page||!filmPlatforms.has(platform))return null
+ const rows=page.filmPosts?.length?page.filmPosts:(page.xRows?.length?page.xRows:page.latestPosts||[])
+ const posts=filmItems(rows,platform)
+ return posts.length?{posts,source:page.source||null}:null
+}
+function json(value,status=200,cache='no-store'){
+ return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':cache}})
 }
 
 async function analyzeProfile(profile){
+ const cached=analyzed.get(profile.key)
+ if(cached&&Date.now()-cached.at<READ_TTL)return cached.data
  const account={id:profile.id,n:profile.n,u:profile.u}
  const [result,calendar]=await Promise.allSettled([measure(profile),profile.n==='GitHub'?techCalendar(profile.id):Promise.resolve(null)])
  const data=result.status==='fulfilled'?{...account,...result.value}:{...account,worth:null,scope:'Profile only',summary:{}}
+ if(result.status!=='fulfilled'&&!profile.live){
+  try{
+   const page=await cachedPublicSocial(profile)
+   data.film=publicFilm(page,profile.n)
+   if(page.audience>0)data.summary={...data.summary,audience:page.audience,source:page.source,observed:Date.now()}
+  }catch{}
+ }
  if(calendar.status==='fulfilled'&&calendar.value?.days?.length){
   const recent=calendar.value.days.slice(-7)
   data.summary={...data.summary,contributions7d:recent.every(d=>Number.isInteger(d.count))?recent.reduce((sum,d)=>sum+d.count,0):null,activeDays7d:recent.filter(d=>d.level>0).length,source:'GitHub public calendar and API'}
  }
+ analyzed.set(profile.key,{at:Date.now(),data})
  return data
 }
 async function analyzeLinks(urls,origin,collector=analyzeProfile){
@@ -69,7 +98,7 @@ const profileInput={type:'object',properties:{url:{type:'string'}},required:['ur
 const mcpTools=[{name:'analyze_x_profile',description:'Analyze an X profile, recent observed public posts, views, replies, reposts, likes, strongest post and estimated monthly sponsorship value. Returns a shareable creator link. Missing observations are explicit.',inputSchema:profileInput,annotations:{readOnlyHint:true,openWorldHint:true}}, {name:'analyze_socialworth',description:'Analyze public profile links and return estimated monthly sponsorship value, grounded insights and a link to the worth card creator.',inputSchema:{type:'object',properties:{urls:{type:'array',items:{type:'string'},minItems:1,maxItems:12}},required:['urls'],additionalProperties:false},annotations:{readOnlyHint:true,openWorldHint:true}}, {name:'get_public_profile_activity',description:'Read one public profile and its visible evidence.',inputSchema:profileInput,annotations:{readOnlyHint:true,openWorldHint:true}}]
 async function handleMcp(request,collector=analyzeProfile){
  if(request.method!=='POST')return json({error:'Use POST'},405)
- let body;try{body=await request.json()}catch{return json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},400)}
+ let body;try{body=await readLimitedJson(request)}catch{return json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},400)}
  const id=body?.id??null,reply=result=>json({jsonrpc:'2.0',id,result}),error=(code,message)=>json({jsonrpc:'2.0',id,error:{code,message}})
  if(body?.jsonrpc!=='2.0'||typeof body.method!=='string')return error(-32600,'Invalid request')
  if(body.method==='server/discover')return reply({supportedVersions:['2026-07-28'],capabilities:{tools:{}}})
@@ -82,7 +111,7 @@ async function handleMcp(request,collector=analyzeProfile){
   const name=body.params?.name,args=body.params?.arguments||{},origin=new URL(request.url).origin
   if(!mcpTools.some(t=>t.name===name))return error(-32602,'Unknown tool')
   if(name==='analyze_x_profile'&&publicProfile(args.url).n!=='X')throw Error('Use a public X profile URL.')
-  const result=await analyzeLinks(name==='analyze_socialworth'?args.urls:[args.url],origin,collector)
+  const result=name==='get_public_profile_activity'?await collector(publicProfile(args.url)):await analyzeLinks(name==='analyze_socialworth'?args.urls:[args.url],origin,collector)
   return reply({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result})
  }catch(e){return reply({isError:true,content:[{type:'text',text:e.message||'Public activity unavailable'}]})}
 }
@@ -113,6 +142,17 @@ async function poll(){
 }
 poll()
 </script></html>`
+function connectedSummary(value){
+ if(!value||value.windowDays!==7)return null
+ const impressions=Number(value.impressions),interactions=Number(value.interactions)
+ if(!Number.isFinite(impressions)||impressions<0||!Number.isFinite(interactions)||interactions<0)return null
+ const summary={windowDays:7,impressions,interactions}
+ for(const key of ['likes','replies','reposts','profileVisits','bookmarks','shares','audience','verifiedFollowers','engagementRate','observed','capturedFrames']){
+  const current=Number(value[key])
+  if(Number.isFinite(current)&&current>=0)summary[key]=current
+ }
+ return summary
+}
 function cleanSnapshot(body){
  if(!Array.isArray(body.accounts)||!body.accounts.length||body.accounts.length>12)throw Error()
  const known=new Set()
@@ -121,11 +161,38 @@ function cleanSnapshot(body){
   if(known.has(p.key))throw Error()
   known.add(p.key)
   const id=typeof a.id==='string'&&a.id.toLowerCase()===p.id.toLowerCase()?a.id:p.id
+  if(a.scope==='Connected X analytics'&&p.n==='X'){
+   const summary=connectedSummary(a.summary)
+   if(summary){
+    try{return {u:p.u,n:p.n,id,worth:estimateFreefall(summary),scope:'Connected X analytics',summary}}catch{}
+   }
+  }
   const worth=Number.isFinite(a.worth)&&a.worth>=0&&a.worth<=1e7?Math.round(a.worth*100)/100:null
   return {u:p.u,n:p.n,id,worth,scope:a.scope==='Audience only'?'Audience only':'Estimate'}
  })
  const num=(v,hi)=>Number.isInteger(v)&&v>=0&&v<=hi?v:0
  return {accounts,artworkVersion:body.artworkVersion===2?2:1,theme:String(body.theme||'').slice(0,120),variation:num(body.variation,1000000),sessionSeed:num(body.sessionSeed,4294967295),motion:num(body.motion,4),overlay:num(body.overlay,4),strength:num(body.strength,100)}
+}
+async function priceSnapshot(card){
+ const accounts=new Array(card.accounts.length)
+ for(let offset=0;offset<card.accounts.length;offset+=3){
+  await Promise.all(card.accounts.slice(offset,offset+3).map(async(account,index)=>{
+   const at=offset+index
+   if(account.scope==='Connected X analytics'){accounts[at]=account;return}
+   try{
+    const measured=await analyzeProfile(publicProfile(account.u))
+    accounts[at]={u:account.u,n:account.n,id:measured.id||account.id,worth:Number.isFinite(measured.worth)?measured.worth:null,scope:measured.scope==='Audience only'?'Audience only':'Estimate'}
+   }catch{
+    accounts[at]={u:account.u,n:account.n,id:account.id,worth:null,scope:'Estimate'}
+   }
+  }))
+ }
+ return {...card,accounts}
+}
+async function readLimitedJson(request,max=16384){
+ const text=await request.text()
+ if(text.length>max)throw Error('Request too long.')
+ return JSON.parse(text)
 }
 async function production(request,env){
  const {pathname:path,origin}=new URL(request.url),db=env.DB,now=Date.now()
@@ -141,7 +208,7 @@ async function production(request,env){
   const id=path.slice(11)
   if(!/^[a-f0-9]{32}$/.test(id))return json({},404)
   const row=await db.prepare('SELECT snapshot FROM public_cards WHERE id=?').bind(id).first()
-  return row?json(JSON.parse(row.snapshot)):json({},404)
+  return row?json(cleanSnapshot(JSON.parse(row.snapshot))):json({},404)
  }
  if(path!=='/api/pulse'&&path!=='/api/cards')return null
  if(request.method!=='POST'||request.headers.get('origin')!==origin||!request.headers.get('content-type')?.startsWith('application/json'))return json({},403)
@@ -152,7 +219,7 @@ async function production(request,env){
   await db.prepare('INSERT INTO visitors(id,seen) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen WHERE visitors.seen<excluded.seen-20000').bind(body.browser,now).run()
   return json({ok:true})
  }
- const card=cleanSnapshot(body)
+ const card=await priceSnapshot(cleanSnapshot(body))
  const slot=Math.floor(now/600000)
  const bucket=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(slot+':'+(request.headers.get('CF-Connecting-IP')||'public'))))).join('-')
  const q=await db.prepare('INSERT INTO quota VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET uses=uses+1 RETURNING uses').bind(bucket,now+1200000).first()
@@ -208,6 +275,8 @@ async function githubFilmData(request){
  const input=new URL(request.url).searchParams.get('url')
  const p=publicProfile(input)
  if(p.n!=='GitHub')return json({error:'GitHub profile required'},400)
+ const cached=githubFilms.get(p.key)
+ if(cached&&Date.now()-cached.at<READ_TTL)return new Response(cached.body,{headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':cached.cache}})
  const base='https://api.github.com',id=encodeURIComponent(p.id)
  const [calendar,projectResult]=await Promise.allSettled([
   techCalendar(p.id),
@@ -219,12 +288,15 @@ async function githubFilmData(request){
  for(const repo of repos.filter(r=>r.language).slice(0,2)){
   try{snippet=await publicSnippet(base,repo);if(snippet)break}catch{}
  }
- return new Response(JSON.stringify({handle:p.id,calendar:calendar.status==='fulfilled'?calendar.value:null,projects,snippet}),{headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':calendar.status==='fulfilled'&&projects.length&&snippet?'public,max-age=300':'no-store'}})
+ const body=JSON.stringify({handle:p.id,calendar:calendar.status==='fulfilled'?calendar.value:null,projects,snippet})
+ const cache=projects.length?'public,max-age=60':'no-store'
+ githubFilms.set(p.key,{at:Date.now(),body,cache})
+ return new Response(body,{headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':cache}})
 }
 
 
 // Short, attributable excerpts from public profile pages. No invented engagement.
-const filmPlatforms=new Set(['X','LinkedIn','Instagram','Reddit'])
+const filmPlatforms=new Set(['X','LinkedIn','Instagram','Reddit','YouTube','Threads','TikTok'])
 function excerpt(v,n=170){
  if(typeof v!=='string')return ''
  return v.replace(/!?\[([^\]]+)\]\(https?:\/\/[^)]+\)/g,'$1').replace(/https?:\/\/[^\s]+/g,'').replace(/<[^>]{0,200}>/g,'').replace(/\s+/g,' ').trim().slice(0,n)
@@ -440,17 +512,18 @@ function filmValuation(item,page){
 async function socialFilmData(request){
  const item=publicProfile(new URL(request.url).searchParams.get('url'))
  if(!filmPlatforms.has(item.n))return json({},400)
- const result=await Promise.allSettled([readPublicSocial(item),...(item.n==='Reddit'?[redditPublicJson(item),redditArchive(item)]:[])])
+ const result=await Promise.allSettled([cachedPublicSocial(item),...(item.n==='Reddit'?[redditPublicJson(item),redditArchive(item)]:[])])
  const page=result[0].status==='fulfilled'?result[0].value:null
  let extra=result[1]?.status==='fulfilled'?result[1].value:null
  if(item.n==='Reddit'&&!extra?.filmPosts?.length&&!extra?.comments?.length&&!page?.filmPosts?.length)extra=result[2]?.status==='fulfilled'?result[2].value:null
- const posts=extra?.filmPosts?.length?extra.filmPosts:filmItems(page?.filmPosts||[],item.n)
+ const posts=extra?.filmPosts?.length?extra.filmPosts:(publicFilm(page,item.n)?.posts||[])
  if(posts[0]&&['LinkedIn','X','Instagram'].includes(item.n)){
   try{const detail=await enrichPublicPost(item,posts[0]);if(detail)posts[0]={...posts[0],...detail}}catch{}
  }
  const sample=xSample({n:item.n,xRows:page?.xRows||[]})
  const summary={audience:page?.audience??null,posts:sample?.posts??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,views:sample?.views??null,score:sample?.score??null}
- return json({handle:item.id,platform:item.n,posts,comments:extra?.comments||[],summary,valuation:filmValuation(item,page),source:extra?.source||(extra?.filmPosts?.length?'Reddit public listing':page?.source||null)})
+ const comments=extra?.comments||[]
+ return json({handle:item.id,platform:item.n,posts,comments,summary,valuation:filmValuation(item,page),source:extra?.source||(extra?.filmPosts?.length?'Reddit public listing':page?.source||null)},200,posts.length||comments.length?'public,max-age=60':'no-store')
 }
 async function socialFilmImage(request){
  const q=new URL(request.url).searchParams,url=filmImage(q.get('url'),q.get('platform'))
@@ -469,10 +542,13 @@ async function socialFilmImage(request){
 export default {
  async fetch(request,env){
   const path=new URL(request.url).pathname
-  if(path==='/mcp')return handleMcp(request)
+  if(path==='/mcp'){
+   if(Number(request.headers.get('content-length'))>16384)return json({error:'Request too long.'},413)
+   return handleMcp(request)
+  }
   if(path==='/api/agent/analyze'){
    if(request.method!=='POST')return json({},405)
-   try{return json(await analyzeLinks((await request.json()).urls,new URL(request.url).origin))}catch(e){return json({error:e.message||'Profile unavailable'},400)}
+   try{return json(await analyzeLinks((await readLimitedJson(request)).urls,new URL(request.url).origin))}catch(e){return json({error:e.message||'Profile unavailable'},e.message==='Request too long.'?413:400)}
   }
   if(path==='/api/wan/status')return request.method==='GET'?json({ready:true,backend:'community',model:'FastWan 2.2 TI2V 5B'}):json({},405)
   if(path==='/api/social-film'||path==='/api/social-film-image'){
@@ -488,7 +564,7 @@ export default {
   if(new URL(request.url).pathname!='/api/card')return env.ASSETS.fetch(request)
   if(request.method!=='POST'||!request.headers.get('content-type')?.startsWith('application/json'))return json({error:'Use the profile form.'},405)
   let p
-  try{p=publicProfile((await request.json()).url)}
+  try{p=publicProfile((await readLimitedJson(request,4096)).url)}
   catch{return json({error:'Paste a supported profile link, without a post or project path.'},400)}
   return json(await analyzeProfile(p))
  }

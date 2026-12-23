@@ -86,7 +86,7 @@ function parseYouTube(html){
       const view=parts.find(p=>/views/i.test(p.accessibilityLabel||'')),date=parts.find(p=>/ago|today/i.test(p.accessibilityLabel||''))
       const at=date?youtubeAge(date.accessibilityLabel,now):null,views=publicCount(view?.text?.content)
       if(/^[\w-]{11}$/.test(video.contentId)&&at!=null&&views!=null&&!rows.some(r=>r.id===video.contentId)){
-        rows.push({id:video.contentId,url:'https://www.youtube.com/watch?v='+video.contentId,at,views,likes:null,replies:null,reposts:null,observed:now,approximate:true})
+        rows.push({id:video.contentId,url:'https://www.youtube.com/watch?v='+video.contentId,at,views,likes:null,replies:null,reposts:null,observed:now,approximate:true,text:meta.title?.content||''})
         content.push({text:meta.title?.content||''})
       }
     }
@@ -95,7 +95,7 @@ function parseYouTube(html){
   walk(data)
   if(audience===null&&!rows.length)throw Error('YouTube public data unavailable')
   rows.sort((a,b)=>b.at-a.at)
-  return scanResult(audience,rows,content,'Public video views and subscribers. Counts and publication times may be rounded. Thumbnail impressions are private.')
+  return scanResult(audience,rows,content,'Public video views and subscribers. Counts and publication times may be rounded. Thumbnail impressions are private.',{filmPosts:rows})
 }
 function parseReddit(html,item){
   if(/blocked by network security|log in to your Reddit account|access denied/i.test(html))return {blocked:true,source:'Jina Reader',note:'Reddit restricted public access. Post insights and impressions require an authorized account.'}
@@ -127,7 +127,7 @@ function parseThreads(html,item){
    const info=post.text_post_app_info||{}
    const likes=numericMetric(post.like_count),replies=numericMetric(info.direct_reply_count),reposts=numericMetric(info.repost_count)
    if([likes,replies,reposts].every(v=>v===null))continue
-   rows.push({id:post.code,url:'https://www.threads.com/@'+handle+'/post/'+post.code,at:post.taken_at*1000,likes,replies,reposts,views:null,observed:Date.now()})
+   rows.push({id:post.code,url:'https://www.threads.com/@'+handle+'/post/'+post.code,at:post.taken_at*1000,likes,replies,reposts,views:null,observed:Date.now(),text:post.caption?.text||''})
    content.push({text:post.caption?.text||''})
   }
   Object.values(node).forEach(walk)
@@ -138,7 +138,7 @@ function parseThreads(html,item){
  }
  rows.sort((a,b)=>b.at-a.at)
  if(audience===null&&!rows.length)throw Error('Threads public data unavailable')
- return scanResult(audience,rows,content,'Public Threads likes, replies and reposts. Impressions unavailable.')
+ return scanResult(audience,rows,content,'Public Threads likes, replies and reposts. Impressions unavailable.',{filmPosts:rows})
 }
 function parseTikTok(html,item){
  const root=publicDocument(html),handle=new URL(item.u).pathname.replace(/^\/@?/,'').toLowerCase()
@@ -148,7 +148,8 @@ function parseTikTok(html,item){
  const metrics=detail.statsV2||detail.stats||{}
  const audience=publicCount(metrics.followerCount),lifetimeLikes=publicCount(metrics.heartCount)
  if(audience===null)throw Error('TikTok public count unavailable')
- return scanResult(audience,[],[{text:detail.user.signature||''}], 'Public TikTok followers'+(lifetimeLikes!=null?' and '+lifetimeLikes.toLocaleString()+' lifetime likes':'')+'. Recent video engagement and impressions unavailable.',{lifetimeLikes,totalPosts:publicCount(metrics.videoCount)})
+ const signature=typeof detail.user.signature==='string'?detail.user.signature.trim():''
+ return scanResult(audience,[],[{text:signature}], 'Public TikTok followers'+(lifetimeLikes!=null?' and '+lifetimeLikes.toLocaleString()+' lifetime likes':'')+'. Recent video engagement and impressions unavailable.',{lifetimeLikes,totalPosts:publicCount(metrics.videoCount),filmPosts:signature?[{text:signature,url:item.u}]:[]})
 }
 async function readPublicSocial(item){
   if(item.n==='X')return readPublicX(item)

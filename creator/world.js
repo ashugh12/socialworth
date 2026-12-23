@@ -1,4 +1,5 @@
-import lexicon from './lexicon.js'
+let lexicon=Object.create(null)
+export const lexiconReady=import('./lexicon.js').then(mod=>{lexicon=mod.default;return lexicon})
 const {sin,cos,PI,abs,pow,round}=Math,TAU=PI*2
 const terms={
  sea:/ocean|beach|sea\b|surf|water|tidal|sailing|boat|ship|lake|river|wave|coral|atlantis|mermaid|aqua|reef/,

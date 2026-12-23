@@ -41,7 +41,7 @@ try{
   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
   await new Promise(ok=>setTimeout(ok,1200))
   const home=await evaluate(`(()=>({home:document.body.classList.contains('home'),live:document.querySelector('#liveCount').textContent,available:document.querySelectorAll('.platformTile.available').length,masked:document.querySelectorAll('.platformTile.masked').length,cta:document.querySelector('.heroCta').getAttribute('href'),width:document.documentElement.scrollWidth}))()`)
-  assert(home.home&&home.live==='7'&&home.available===2&&home.masked===10&&home.cta==='/?create=x'&&home.width===width)
+  assert(home.home&&home.live==='7'&&home.available===12&&home.masked===0&&home.cta==='/?create=x'&&home.width===width)
   const shot=await send('Page.captureScreenshot',{format:'png'})
   await fs.writeFile('/private/tmp/socialworth-home-'+width+'.png',Buffer.from(shot.data,'base64'))
   await evaluate("document.querySelector('#inspirations').scrollIntoView()")
@@ -61,7 +61,8 @@ try{
   assert(film.count===6&&film.first.width===480&&film.first.playing&&film.next==='Lionel Messi'&&film.href.includes('style=Lionel+Messi')&&film.closed)
   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?create=x&style=Lionel+Messi'})
   await new Promise(ok=>setTimeout(ok,1200))
-  assert(await evaluate("document.querySelector('#connectDialog').open"))
+  assert.equal(await evaluate("document.querySelector('#connectDialog').open"),false)
+  assert.equal(await evaluate("document.querySelector('#link').placeholder"),'Paste your X profile link')
   assert.equal(await evaluate("document.querySelector('#inspiration').value"),'Lionel Messi')
   console.log('Home',width,home)
  }
