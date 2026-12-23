@@ -6,7 +6,7 @@ const labels={impressions:'impressions',engagementRate:'engagement rate',interac
 export const requiredXMetrics=['impressions','interactions','likes','replies','reposts']
 const required=requiredXMetrics
 export function ocrWords(tsv){
- return String(tsv||'').split('\n').slice(1).map(line=>line.split('\t')).filter(c=>c[0]==='5'&&Number(c[10])>=55&&c[11]?.trim()).map(c=>({text:c[11].trim(),x:Number(c[6]),y:Number(c[7]),w:Number(c[8]),h:Number(c[9])})).filter(w=>w.w>0&&w.h>0)
+ return String(tsv||'').split('\n').slice(1).map(line=>line.split('\t')).filter(c=>c[0]==='5'&&Number(c[10])>=40&&c[11]?.trim()).map(c=>({text:c[11].trim(),x:Number(c[6]),y:Number(c[7]),w:Number(c[8]),h:Number(c[9])})).filter(w=>w.w>0&&w.h>0)
 }
 function sameLine(a,b){return Math.abs((a.y+a.h/2)-(b.y+b.h/2))<=Math.max(a.h,b.h)*.55}
 function nextWord(words,word){return words.filter(w=>w!==word&&sameLine(w,word)&&w.x>=word.x+word.w*.8&&w.x-(word.x+word.w)<word.h*3).sort((a,b)=>a.x-b.x)[0]}
@@ -22,10 +22,16 @@ function number(text,percent=false){
 }
 function valueUnder(words,label,percent=false){
  if(!label)return null
- // The total is the large, left-aligned number directly underneath its label.
- // Percent-change badges to the right and chart axis numbers are excluded.
- const candidates=words.filter(w=>w.y>label.y+label.h*.65&&w.y<label.y+label.h*4.7&&Math.abs(w.x-label.x)<label.h*1.8&&w.h>=label.h*.9&&number(w.text,percent)!==null).sort((a,b)=>a.y-b.y||Math.abs(a.x-label.x)-Math.abs(b.x-label.x))
- return candidates.length?number(candidates[0].text,percent):null
+ // Prefer the value below the label, allowing smaller type and responsive
+ // spacing. Exclude percentage-change badges for non-percentage totals.
+ const candidates=words.flatMap(w=>{
+  let value=number(w.text,percent)
+  if(value===null)return []
+  const dy=w.y-label.y,dx=Math.abs(w.x-label.x)
+  if(dy<label.h*.55||dy>label.h*8||dx>label.h*2.2||w.h<label.h*.55)return []
+  return [{value,score:dy+dx*1.8-Math.min(w.h,label.h*2)*.35}]
+ }).sort((a,b)=>a.score-b.score)
+ return candidates[0]?.value??null
 }
 function dateRows(words){
  const dates=[]
@@ -47,25 +53,66 @@ function sevenDayChart(words){
   return days.slice(1).every((d,i)=>dayDifference(days[i],d)===1)
  })
 }
-export function inspectAnalyticsFrame(words){
- const names=new Set(words.map(w=>w.text.toLowerCase()))
- if(!names.has('analytics')||!names.has('overview'))return null
- const handles=[...new Set(words.map(w=>w.text.match(/^@([a-z0-9_]{1,15})$/i)?.[1]).filter(Boolean))]
- if(handles.length!==1)return null
- const handle=handles[0],overview=labelOf(words,'account overview').length>0
- // Require seven explicit daily chart labels before treating values as seven-day totals.
- const range7=overview&&sevenDayChart(words)
- const rangeOther=overview&&!range7&&dateRows(words).some(row=>row.length>=4&&row.slice(1).some((day,i)=>dayDifference(row[i],day)>=7))
- const anchors=labelOf(words,'impressions')
- const anchor=anchors.find(a=>labelOf(words,'engagements').some(w=>sameLine(a,w))&&labelOf(words,'engagement rate').some(w=>sameLine(a,w)))
- if(!anchor)return {handle,range7,rangeOther,metrics:null}
- const result={windowDays:7}
- for(const [key,label] of Object.entries(labels)){
-  const second=['likes','reposts','bookmarks','shares'].includes(key)
-  const candidates=labelOf(words,label).filter(w=>second?w.y>anchor.y+anchor.h*3&&w.y<anchor.y+anchor.h*12:sameLine(anchor,w))
-  result[key]=candidates.length===1?valueUnder(words,candidates[0],key==='engagementRate'):null
+function explicitRange(words){
+ const rows=[]
+ for(const w of words){
+  let row=rows.find(r=>sameLine(r[0],w))
+  if(!row){row=[];rows.push(row)}row.push(w)
  }
- return {handle,range7,rangeOther,metrics:result,complete:required.every(k=>result[k]!=null)}
+ const month='(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
+ const date='(?:\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}|\\d{4}-\\d{2}-\\d{2}|'+month+'\\s+\\d{1,2}(?:,?\\s+\\d{4})?|\\d{1,2}\\s+'+month+'(?:\\s+\\d{4})?)'
+ const pattern=new RegExp('('+date+')\\s*(?:–|—|\\s-\\s|\\bto\\b)\\s*('+date+')','i')
+ for(const row of rows){
+  const line=row.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' '),match=line.match(pattern)
+  if(!match)continue
+  const year=new Date().getFullYear()
+  const parse=s=>{
+   const numeric=s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)
+   if(numeric)return Date.UTC(+numeric[3],+numeric[1]-1,+numeric[2])
+   const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+   if(iso)return Date.UTC(+iso[1],+iso[2]-1,+iso[3])
+   return Date.parse(s+(/\d{4}/.test(s)?'':' '+year)+' UTC')
+  }
+  const a=parse(match[1]);let b=parse(match[2])
+  if(b<a&&!/\d{4}/.test(match[2])){
+   const next=new Date(b);next.setUTCFullYear(next.getUTCFullYear()+1);b=+next
+  }
+  if(Number.isFinite(a)&&Number.isFinite(b)){
+   const days=Math.abs(b-a)/86400000
+   return days===6||days===7?'week':'other'
+  }
+ }
+ return null
+}
+export function parseXHandle(input){
+ const value=String(input||'').trim()
+ const match=value.match(/^@?([a-z0-9_]{1,15})$/i)||value.match(/^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([a-z0-9_]{1,15})\/?(?:[?#].*)?$/i)
+ return match?.[1]||null
+}
+export function inspectAnalyticsFrame(words,{fallbackHandle=null,continuation=false,confirmedWeek=false}={}){
+ const names=new Set(words.map(w=>w.text.toLowerCase()))
+ const overview=labelOf(words,'account overview').length>0||names.has('analytics')&&names.has('overview')
+ const handles=[...new Set(words.map(w=>w.text.match(/^@([a-z0-9_]{1,15})$/i)?.[1]).filter(Boolean))]
+ const matched=handles.find(h=>fallbackHandle&&h.toLowerCase()===fallbackHandle.toLowerCase())
+ const handle=matched||(handles.length===1?handles[0]:handles.length===0?fallbackHandle:null)
+ if(!overview&&!continuation)return null
+ // X often labels only a subset of chart ticks. An explicit date range also
+ // establishes the seven-day window.
+ const range=overview?explicitRange(words):null
+ const chartWeek=sevenDayChart(words)
+ const otherChart=dateRows(words).some(row=>row.length>=4&&row.slice(1).some((day,i)=>dayDifference(row[i],day)>=7))
+ const range7=overview&&(range==='week'||range!=='other'&&(chartWeek||confirmedWeek&&!otherChart))
+ const rangeOther=overview&&!range7&&(range==='other'||otherChart)
+ if(!handle)return overview?{handle:null,needsHandle:true,range7,rangeOther,metrics:null,overview}:null
+ const result={windowDays:7}
+ let found=0
+ for(const [key,label] of Object.entries(labels)){
+  const values=labelOf(words,label).map(w=>valueUnder(words,w,key==='engagementRate')).filter(v=>v!==null)
+  result[key]=values.length===1?values[0]:null
+  if(result[key]!==null)found++
+ }
+ if(!overview&&found<2)return null
+ return {handle,range7,rangeOther,overview,metrics:found?result:null,complete:required.every(k=>result[k]!=null)}
 }
 export function mergeFrame(state,frame,expected){
  if(!frame||!frame.handle||expected&&frame.handle.toLowerCase()!==expected.toLowerCase()||state.handle&&frame.handle.toLowerCase()!==state.handle.toLowerCase())return state

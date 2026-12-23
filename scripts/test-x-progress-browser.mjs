@@ -23,7 +23,7 @@ const root=path.resolve('dist-creator/client'),profile=await fs.mkdtemp(path.joi
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://localhost')
-  if(url.pathname==='/ocr/tesseract.min.js'){res.setHeader('Content-Type','text/javascript');res.end('');return}
+  if(url.pathname==='/ocr/tesseract.min.js'){res.setHeader('Content-Type','text/javascript');res.end('globalThis.Tesseract={createWorker:'+fakeWorker.toString()+'}');return}
   if(url.pathname==='/ocr-read.js'){res.setHeader('Content-Type','text/javascript');res.end('globalThis.screenshotWorker='+fakeWorker.toString());return}
   if(url.pathname==='/api/pulse'){res.end('{"ok":true}');return}
   if(url.pathname==='/api/card'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({id:'example',n:'GitHub',u:'https://github.com/example',worth:25,scope:'Public API',summary:{}}));return}

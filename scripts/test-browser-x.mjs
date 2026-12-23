@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {inspectAnalyticsFrame,mergeFrame} from '../creator/browser-x.js'
+import {inspectAnalyticsFrame,mergeFrame,parseXHandle} from '../creator/browser-x.js'
 import {freefallAccount} from '../creator/freefall-card.js'
 import {estimateFreefall} from '../dist-creator/client/freefall-market.js'
 const word=(text,x,y,w=60,h=20)=>({text,x,y,w,h})
@@ -16,4 +16,17 @@ assert.equal(card.worth,63.35);assert.equal(card.summary.source,'On-device brows
 assert.equal(mergeFrame({},scroll,'Fixture').complete,undefined)
 assert.equal(mergeFrame(state,{...scroll,handle:'Different'},'Fixture').handle,'Fixture')
 assert.equal(mergeFrame(state,{...scroll,rangeOther:true},'Fixture').range7,false)
+assert.equal(parseXHandle('https://x.com/Fixture'),'Fixture')
+assert.equal(parseXHandle('https://x.com/Fixture/status/123'),null)
+const noHandle=overview.filter(w=>!w.text.startsWith('@')&&w.text!=='Dec'&&!/^\d+$/.test(w.text))
+const dated=[...noHandle,word('12/17/2026',400,200,110),word('-',520,200,12),word('12/23/2026',540,200,110),...first,...second]
+assert.equal(inspectAnalyticsFrame(dated).needsHandle,true)
+assert.equal(inspectAnalyticsFrame(dated,{fallbackHandle:'Fixture'}).complete,true)
+const undated=[...noHandle,...first,...second]
+assert.equal(inspectAnalyticsFrame(undated,{fallbackHandle:'Fixture'}).range7,false)
+assert.equal(inspectAnalyticsFrame(undated,{fallbackHandle:'Fixture',confirmedWeek:true}).range7,true)
+const month=[...undated,word('11/25/2026',400,200,110),word('-',520,200,12),word('12/23/2026',540,200,110)]
+assert.equal(inspectAnalyticsFrame(month,{fallbackHandle:'Fixture',confirmedWeek:true}).rangeOther,true)
+const continuation=inspectAnalyticsFrame([...first,...second],{fallbackHandle:'Fixture',continuation:true})
+assert.equal(mergeFrame(inspectAnalyticsFrame(dated,{fallbackHandle:'Fixture'})&&{handle:'Fixture',range7:true,metrics:{windowDays:7},frames:0},continuation,'Fixture').complete,true)
 console.log('Private tab capture: seven-day chart, aligned numeric tiles, same-account evidence and browser-only valuation passed.')

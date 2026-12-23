@@ -1,5 +1,5 @@
 import {readDraft,writeDraft} from './draft-cache.js'
-import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate,requiredXMetrics} from './browser-x.js'
+import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate,requiredXMetrics,parseXHandle} from './browser-x.js'
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
@@ -501,6 +501,28 @@ const msg=$('#message'),link=$('#link')
 const connectDialog=$('#connectDialog'),connectButton=$('#connectX'),connectionState=$('#connectionState'),connectProgress=$('#connectProgress'),capturePreview=$('#capturePreview'),shareAnalytics=$('#shareAnalytics'),scrollAnalytics=$('#scrollAnalytics')
 let captureRun=null
 const connectionDone=$('#connectionDone'),connectionMeter=$('#connectMeter'),connectionTasks=4+requiredXMetrics.length
+const xHandleField=$('#xHandle'),confirmWeek=$('#confirmWeek')
+const scanMetrics=$('#scanMetrics')
+function showScanMetrics(state){
+ const labels={impressions:'Impressions',interactions:'Engagements',likes:'Likes',replies:'Replies',reposts:'Reposts'}
+ const visible=!!state.range7&&!state.invalid
+ scanMetrics.hidden=!visible
+ if(!visible){scanMetrics.replaceChildren();delete scanMetrics.dataset.values;return}
+ const signature=JSON.stringify(requiredXMetrics.map(key=>state.metrics?.[key]??null))
+ if(scanMetrics.dataset.values===signature)return
+ scanMetrics.dataset.values=signature
+ scanMetrics.replaceChildren(...requiredXMetrics.map(key=>{
+  const item=document.createElement('span'),name=document.createElement('small'),value=document.createElement('strong')
+  name.textContent=labels[key];value.textContent=Number.isFinite(state.metrics?.[key])?state.metrics[key].toLocaleString('en-US'):'Waiting'
+  item.className=Number.isFinite(state.metrics?.[key])?'read':'';item.append(name,value);return item
+ }))
+}
+confirmWeek.onclick=()=>{
+  if(!captureRun)return
+  captureRun.confirmedWeek=true;confirmWeek.hidden=true
+  connectProgress.textContent='7D confirmed. Keep the metric tiles visible while we read them.'
+}
+xHandleField.oninput=()=>{if(captureRun)captureRun.handleChanged=true}
 function setConnectionProgress(done){
  const count=Math.max(0,Math.min(connectionTasks,done)),percent=Math.round(100*count/connectionTasks)
  connectionMeter.max=connectionTasks;connectionMeter.value=count
@@ -550,12 +572,29 @@ function applyFreefallCapture(evidence){
 function stopBrowserCapture(){
  const run=captureRun;if(!run)return
  run.cancelled=true;run.stream?.getTracks().forEach(track=>track.stop());run.worker?.terminate().catch(()=>{})
- capturePreview.srcObject=null;capturePreview.hidden=true;scrollAnalytics.hidden=true;captureRun=null;shareAnalytics.disabled=false
+ capturePreview.srcObject=null;capturePreview.hidden=true;scrollAnalytics.hidden=true;confirmWeek.hidden=true;captureRun=null;shareAnalytics.disabled=false
+}
+let xOcrLibrary
+async function startXScanner(){
+ if(!globalThis.Tesseract){
+  xOcrLibrary??=load('/ocr/tesseract.min.js').catch(error=>{xOcrLibrary=null;throw error})
+  await xOcrLibrary
+ }
+ const dir=new URL('/ocr/',location.href).href
+ let expired=false,timer
+ const worker=globalThis.Tesseract.createWorker('eng',1,{workerPath:dir+'worker.min.js',corePath:dir+'tesseract-core-lstm.wasm.js',langPath:dir.slice(0,-1),workerBlobURL:false,errorHandler:()=>{}})
+ worker.then(w=>{if(expired)w.terminate().catch(()=>{})},()=>{})
+ try{return await Promise.race([worker,new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('The X scanner could not start. Check your connection and try again.'))},30000)})])}
+ finally{clearTimeout(timer)}
 }
 connectButton.onclick=()=>{
  if(busy)return
  const connected=connectedAccount()
  setConnectionProgress(0);connectionDone.hidden=true;shareAnalytics.hidden=false;$('#openAnalytics').hidden=false
+ showScanMetrics({})
+ confirmWeek.hidden=true
+ const xAccounts=accounts.filter(a=>a.n==='X')
+ xHandleField.value=connected?.id||(xAccounts.length===1?xAccounts[0].id:'')
  $('#connectTitle').textContent=connected?'Refresh X analytics':'Connect your X'
  connectProgress.textContent=connected?'Your last capture is saved. Share your X analytics tab only when you want fresh numbers.':'Open X Analytics, sign in, choose 7D, then share the X tab.'
  shareAnalytics.disabled=!navigator.mediaDevices?.getDisplayMedia
@@ -580,6 +619,8 @@ scrollAnalytics.onclick=async()=>{
 }
 shareAnalytics.onclick=async()=>{
  if(captureRun||!navigator.mediaDevices?.getDisplayMedia)return
+ showScanMetrics({})
+ if(xHandleField.value.trim()&&!parseXHandle(xHandleField.value)){connectProgress.textContent='Enter a valid X @handle or profile link.';xHandleField.focus();return}
  setConnectionProgress(0);connectProgress.textContent='Select your X analytics tab in the browser picker.'
  const run={cancelled:false,controller:typeof CaptureController==='function'?new CaptureController():null,stream:null,worker:null}
  captureRun=run;shareAnalytics.disabled=true
@@ -595,27 +636,38 @@ shareAnalytics.onclick=async()=>{
   capturePreview.srcObject=run.stream;capturePreview.hidden=false;await capturePreview.play()
   scrollAnalytics.hidden=typeof run.controller?.forwardWheel!=='function'
   connectProgress.textContent='Reading your shared tab privately. Scroll to the engagement tiles when prompted.'
-  tools??=Promise.all([load('/ocr/tesseract.min.js'),load('/ocr-read.js')]);await tools
-  if(run.cancelled)return
-  run.worker=await screenshotWorker()
+  run.worker=await startXScanner()
   if(run.cancelled){await run.worker.terminate().catch(()=>{});return}
   await run.worker.setParameters({tessedit_pageseg_mode:'11'})
   setConnectionProgress(2)
   const canvas=document.createElement('canvas'),gate=new FrameGate(),started=Date.now()
-  const selected=accounts.filter(a=>a.n==='X'),expected=selected.length===1?selected[0].id:null
-  let state={}
+  let state={},expected=parseXHandle(xHandleField.value)
   while(!run.cancelled&&Date.now()-started<120000){
    if(capturePreview.videoWidth){
-    const width=capturePreview.videoWidth,height=capturePreview.videoHeight
+    const ratio=Math.min(1,2200/capturePreview.videoWidth,1800/capturePreview.videoHeight)
+    const width=Math.round(capturePreview.videoWidth*ratio),height=Math.round(capturePreview.videoHeight*ratio)
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
     canvas.getContext('2d').drawImage(capturePreview,0,0,width,height)
     if(gate.changed(canvas)){
-     const result=await run.worker.recognize(canvas,{}, {tsv:true,text:false})
+     let readTimer
+     const result=await Promise.race([
+      run.worker.recognize(canvas,{}, {tsv:true,text:false}),
+      new Promise((_,reject)=>{readTimer=setTimeout(()=>reject(Error('The scanner timed out. Share the X tab again to retry.')),30000)})
+     ]).finally(()=>clearTimeout(readTimer))
      if(run.cancelled)return
-     const frame=inspectAnalyticsFrame(ocrWords(result.data.tsv))
+     if(run.handleChanged){
+      const next=parseXHandle(xHandleField.value)
+      if(next?.toLowerCase()!==expected?.toLowerCase()){state={};expected=next;setConnectionProgress(2);showScanMetrics({})}
+      run.handleChanged=false
+     }
+     const frame=inspectAnalyticsFrame(ocrWords(result.data.tsv),{fallbackHandle:expected||state.handle,continuation:!!state.range7,confirmedWeek:!!run.confirmedWeek})
+     if(frame?.rangeOther)run.confirmedWeek=false
+     confirmWeek.hidden=!(frame?.overview&&!frame.range7&&!frame.rangeOther&&!run.confirmedWeek)
+     if(frame?.needsHandle){connectProgress.textContent='X has hidden the handle. Enter your X profile above to continue.';await new Promise(resolve=>setTimeout(resolve,900));continue}
      if(frame?.handle&&expected&&frame.handle.toLowerCase()!==expected.toLowerCase())throw Error('The shared X account does not match your added profile.')
      state=mergeFrame(state,frame,expected)
      setConnectionProgress(scannedTasks(state))
+     showScanMetrics(state)
      if(state.invalid)connectProgress.textContent='Metrics changed during capture. Return to the 7D overview to rescan.'
      else if(state.complete){
       applyFreefallCapture({version:1,source:'browser',handle:state.handle,week:state.metrics,quarter:null,frames:state.frames,observed:Date.now()})
@@ -624,7 +676,9 @@ shareAnalytics.onclick=async()=>{
       shareAnalytics.hidden=true;$('#openAnalytics').hidden=true;$('#disconnectX').hidden=true;connectionDone.hidden=false
       connectionDone.focus();return
      }else if(state.range7)connectProgress.textContent='Seven-day view confirmed. Scroll down to impressions, likes, replies and reposts.'
-     else connectProgress.textContent='Show your X account overview with all seven daily chart dates visible.'
+     else if(frame?.rangeOther)connectProgress.textContent='X shows a different date range. Select 7D in Account overview.'
+     else if(!confirmWeek.hidden)connectProgress.textContent='Select 7D in X, then confirm it here if the date range is not visible.'
+     else connectProgress.textContent='Show Account overview in X with the 7D date range and metric tiles.'
     }
    }
    await new Promise(resolve=>setTimeout(resolve,900))

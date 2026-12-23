@@ -356,6 +356,17 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
 .connectionMeter.complete #connectMeter::-webkit-progress-value{background:#56cc87}
 .connectionMeter.complete #connectMeter::-moz-progress-bar{background:#56cc87}
 #disconnectX{padding:11px 14px;border:1px solid #70444d;border-radius:11px;background:#302027;color:#ffc3cd;font-size:14px}
+.xHandleField{display:grid;gap:5px;font-size:14px;font-weight:650;margin:14px 0}
+.xHandleField span{font-size:12px;font-weight:400;color:#655e4c}
+.xHandleField input{width:100%;padding:12px;border:1px solid #b5aa91;border-radius:11px;background:#fffaf0;color:#29271f}
+#confirmWeek{padding:11px 14px;border:1px solid #ad98c9;border-radius:11px;font-size:14px}
+#scanMetrics:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0}
+#scanMetrics span{display:flex;flex-direction:column;gap:4px;padding:9px;border:1px solid #bdb29b;border-radius:10px;background:#eee7d6}
+#scanMetrics small{font-size:11px;color:#625842}
+#scanMetrics strong{font-size:15px;color:#756c59;overflow-wrap:anywhere}
+#scanMetrics .read{background:#e4efdf;border-color:#a1b997}
+#scanMetrics .read strong{color:#315638}
+@media(max-width:520px){#scanMetrics:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}}
 #insightsDialog{width:min(94vw,650px);padding:clamp(18px,4vw,28px);border-radius:22px}
 #insightsDialog .line{margin-bottom:15px}
 #insightsDialog #accounts{margin:0 0 15px;padding:0}
