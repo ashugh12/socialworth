@@ -4,7 +4,7 @@ import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
 import {drawCinemaCard,cinemaCoordinates} from './cinema-camera.js'
-import {cinematicScore} from './cinematic-score.js'
+import {cinematicScore,soundtracks} from './cinematic-score.js'
 import {toMp4,shareDestinations} from './mp4-export.js'
 import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
@@ -16,6 +16,8 @@ const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext
 let sessionSeed=crypto.getRandomValues(new Uint32Array(1))[0]
 let seed=0,variation=0,speed=1
 const promptBox=$('#inspiration')
+let musicTrack='cinematic',musicPreview=null,musicTimer=0
+try{const saved=localStorage.getItem('sw-soundtrack');if(Object.hasOwn(soundtracks,saved))musicTrack=saved}catch{}
 function hash(text){
  let h=2166136261
  for(const ch of text)h=Math.imul(h^ch.codePointAt(0),16777619)
@@ -683,6 +685,7 @@ function stop(s){
 $('#close').onclick=()=>dialog.close()
 dialog.onclose=()=>{const prev=session;session=null;stop(prev);player.replaceChildren();$('#shareOptions').hidden=true;$('#shareOptions').dataset.ready='false';if(videoURL)URL.revokeObjectURL(videoURL);$('#save').onclick=$('#share').onclick=null;restart()}
 $('#record').onclick=async()=>{
+ stopMusicPreview()
  const tech=techAccount(),intro=tech?7:0,seconds=filmSeconds();const s=session={controller:new AbortController()};$('#ready').hidden=true;progress.textContent='Preparing film…';hint.textContent='Keep this tab open.'
  const out=document.createElement('canvas');out.width=720;out.height=1280;player.replaceChildren(out)
  dialog.showModal()
@@ -747,7 +750,7 @@ $('#record').onclick=async()=>{
  }
  render(0)
  rec.start();const start=performance.now()
- if(s.dest)cinematicScore(s.audio,s.dest,seconds,{seed,cardStart:techData?intro:0,cardSpan:seconds-(techData?intro:0)-socialStages.length*5,socialSpan:socialStages.length*5})
+ if(s.dest)cinematicScore(s.audio,s.dest,seconds,{seed,track:musicTrack,cardStart:techData?intro:0,cardSpan:seconds-(techData?intro:0)-socialStages.length*5,socialSpan:socialStages.length*5})
  function tick(){
  if(session!==s||rec.state!=='recording')return
  const t=Math.min(1,(performance.now()-start)/(seconds*1000))
@@ -844,7 +847,44 @@ function gallery(){
 $('#stylePrompt').onclick=()=>{if($('#catalog').open)$('#catalog').close();$('#styleDialog').showModal();promptBox.focus()}
 $('#styleDialog').addEventListener('close',()=>$('#browse').focus())
 $('#insightsOpen').onclick=()=>$('#insightsDialog').showModal()
-$('#sound').onchange=()=>{const use=$('.soundToggle use');use.setAttribute('href',$('#sound').checked?'#i-sound':'#i-mute');$('.soundToggle').title=$('#sound').checked?'Mute beat':'Enable beat'}
+function musicStatus(){
+ $('#musicStatus').textContent=$('#sound').checked?'Included in your video when sound is on.':'Sound is off for your video.'
+}
+function stopMusicPreview(){
+ clearTimeout(musicTimer);musicTimer=0
+ const audio=musicPreview;musicPreview=null
+ if(audio&&audio.state!=='closed')audio.close().catch(()=>{})
+ $('#previewMusic').textContent='▶ Preview';$('#previewMusic').setAttribute('aria-pressed','false')
+ musicStatus()
+}
+function showTracks(){
+ $('#trackChoices').replaceChildren(...Object.entries(soundtracks).map(([id,track])=>{
+  const button=document.createElement('button');button.type='button';button.textContent=track.name
+  button.setAttribute('aria-pressed',String(id===musicTrack))
+  button.onclick=()=>{
+   stopMusicPreview();musicTrack=id
+   try{localStorage.setItem('sw-soundtrack',id)}catch{}
+   for(const choice of $('#trackChoices').children)choice.setAttribute('aria-pressed',String(choice===button))
+  }
+  return button
+ }))
+}
+$('#previewMusic').onclick=async()=>{
+ if(musicPreview){stopMusicPreview();return}
+ try{
+  const audio=musicPreview=new AudioContext()
+  $('#previewMusic').textContent='■ Stop';$('#previewMusic').setAttribute('aria-pressed','true')
+  await audio.resume()
+  if(musicPreview!==audio)return
+  cinematicScore(audio,audio.destination,8,{track:musicTrack,cardSpan:8})
+  $('#musicStatus').textContent='Playing '+soundtracks[musicTrack].name+'.'
+  musicTimer=setTimeout(stopMusicPreview,8250)
+ }catch{stopMusicPreview();$('#musicStatus').textContent='Audio preview is unavailable in this browser.'}
+}
+$('#controls').addEventListener('close',stopMusicPreview)
+$('#music').onclick=()=>{showTracks();musicStatus();$('#controls').showModal();$('#previewMusic').focus();$('#musicSettings').scrollIntoView({block:'nearest'})}
+$('#sound').onchange=()=>{const use=$('.soundToggle use');use.setAttribute('href',$('#sound').checked?'#i-sound':'#i-mute');$('.soundToggle').title=$('#sound').checked?'Mute soundtrack':'Enable soundtrack';musicStatus()}
+showTracks();musicStatus()
 $('#browse').onclick=()=>{gallery();$('#catalog').showModal()}
 $('#search').oninput=gallery
 $('#effects').onclick=()=>{visualEffects();$('#controls').showModal()}

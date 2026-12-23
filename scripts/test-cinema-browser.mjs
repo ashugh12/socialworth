@@ -31,7 +31,7 @@ try{
  let seq=0;const pending=new Map(),errors=[]
  ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(pending.has(m.id)){const {ok,no}=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}}
  const send=(method,params={})=>new Promise((ok,no)=>{const id=++seq;pending.set(id,{ok,no});ws.send(JSON.stringify({id,method,params}))})
- const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
+ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
  await send('Runtime.enable');await send('Page.enable')
 
  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
@@ -55,6 +55,31 @@ try{
  })()`)
  assert.deepEqual(shots.names,['Reveal','Track','Turn','Reverse','Detail','Hero'])
  await fs.writeFile('/private/tmp/socialworth-cinema-shots.png',Buffer.from(shots.png.split(',')[1],'base64'))
+ const music=await evaluate(`(async()=>{
+  document.querySelector('#music').click()
+  const choices=[...document.querySelectorAll('#trackChoices button')]
+  choices.find(b=>b.textContent==='Club energy').click()
+  document.querySelector('#previewMusic').click()
+  await new Promise(r=>setTimeout(r,300))
+  const playing=document.querySelector('#previewMusic').getAttribute('aria-pressed')==='true'
+  document.querySelector('#previewMusic').click()
+  document.querySelector('#controls .dismiss').click()
+  return {count:choices.length,playing,selected:localStorage.getItem('sw-soundtrack')}
+ })()`)
+ assert(music.count===4&&music.playing&&music.selected==='club')
+ const tracks=await evaluate(`(async()=>{
+  const {cinematicScore,soundtracks}=await import('/cinematic-score.js'),levels={}
+  for(const track of Object.keys(soundtracks)){
+   const audio=new OfflineAudioContext(2,44100*3,44100)
+   cinematicScore(audio,audio.destination,3,{track})
+   const buffer=await audio.startRendering(),data=buffer.getChannelData(0)
+   let energy=0;for(const sample of data)energy+=sample*sample
+   levels[track]=Math.sqrt(energy/data.length)
+  }
+  return levels
+ })()`)
+ assert(Object.values(tracks).every(level=>level>.005&&level<.8))
+ console.log('Soundtrack levels',tracks)
  const setup=await evaluate(`(async()=>{
   document.querySelector('#link').value='https://gitlab.com/example'
   document.querySelector('#lookup').requestSubmit()

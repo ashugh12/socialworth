@@ -334,3 +334,13 @@ main{width:min(100%,1100px);min-height:calc(100svh - 75px);grid-template-columns
  .stage{width:min(70vw,252px);margin-right:34px}
  .studioTools button,.xConnection button{padding:0 7px}
 }
+.stage .foot{flex-wrap:wrap}
+#music{border:1px solid #38343f;background:#18181e;color:#e5dfec;border-radius:11px;font-size:13px}
+#musicSettings{margin:18px 0;padding:14px 0;border-block:1px solid #38343f}
+.musicHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.musicHeading h3{font:650 16px Display,system-ui;margin:0}
+#previewMusic,#trackChoices button{background:#24212c;color:#e9dff5;border:1px solid #474151;border-radius:10px;font-size:13px;padding:9px 11px}
+#trackChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#trackChoices button[aria-pressed=true]{background:#342640;border-color:#b897e3;color:#f0dfff}
+#previewMusic[aria-pressed=true]{border-color:#b897e3}
+#musicStatus{font-size:12px;margin:9px 0 0}
