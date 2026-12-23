@@ -63,7 +63,7 @@ try{
    const timer=setInterval(()=>{if(track.readyState==='ended'){clearInterval(timer);return}draw()},300)
    return stream
   }`})
- await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
+ await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?create=studio'})
  await new Promise(ok=>setTimeout(ok,1500))
  const result=await evaluate(`(async()=>{
   document.querySelector('#connectX').click()
@@ -77,9 +77,13 @@ try{
   const value=document.querySelector('#connectMeter').value
   const steps=document.querySelector('#connectSteps').textContent
   if(done)document.querySelector('#connectionDone').click()
+  document.querySelector('#connectX').click()
+  const canDisconnect=!document.querySelector('#disconnectX').hidden
+  document.querySelector('#disconnectX').click()
+  const disconnected=!document.querySelector('#connectX').classList.contains('connected')
   observer.disconnect()
-  return {done,text,value,steps,seen,connected:document.querySelector('#connectX').classList.contains('connected')}
+  return {done,text,value,steps,seen,canDisconnect,disconnected}
  })()`)
  console.log(result)
- assert(result.done&&result.connected&&result.value===9&&result.steps==='9 of 9 tasks'&&result.seen.includes('100%')&&result.seen.includes('22%'))
+ assert(result.done&&result.canDisconnect&&result.disconnected&&result.value===9&&result.steps==='9 of 9 tasks'&&result.seen.includes('100%')&&result.seen.includes('22%'))
 }finally{ws?.close();chrome.kill();server.close();await new Promise(ok=>setTimeout(ok,500));await fs.rm(profile,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}

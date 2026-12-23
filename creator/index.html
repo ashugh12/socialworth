@@ -1,17 +1,50 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialworth</title><meta name="description" content="Paste public social profiles. Let the Socialworth agent estimate your social worth, analyse activity and create a cinematic card."><link rel="icon" href="/brand/mark.svg"><link rel="stylesheet" href="creator.css"><script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script><script defer src="/_vercel/insights/script.js"></script></head>
-<body><script>if(new URLSearchParams(location.search).has('c'))document.body.className='guest loading'</script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialworth</title><meta name="description" content="Paste public social profiles. Let the Socialworth agent estimate your social worth, analyse activity and create a cinematic card."><link rel="icon" href="/brand/mark.svg"><link rel="stylesheet" href="creator.css"><link rel="stylesheet" href="home.css"><script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script><script defer src="/_vercel/insights/script.js"></script></head>
+<body><script>const p=new URLSearchParams(location.search);document.body.className=p.has('c')?'guest loading':p.has('create')||location.hash.startsWith('#freefall=')?'studio':'home'</script>
 <svg class="iconSprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1L12 2Z"/><path d="M20 2v4m-2-2h4"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol><symbol id="i-motion" viewBox="0 0 24 24"><path d="M3 8h14m-4-4 4 4-4 4M21 16H7m4-4-4 4 4 4"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4m0 16h16M8 15v-4m5 4V7m5 8v-6"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol><symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="3"/><path d="m17 10 4-3v10l-4-3z"/></symbol><symbol id="i-flip" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5 9a7 7 0 0 1 12-4l3 3M19 15a7 7 0 0 1-12 4l-3-3"/></symbol><symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></symbol><symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 3 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(2 1)"/></symbol><symbol id="i-external" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7L9 15M10 5H5v15h15v-6"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 14-3l1 4M19 15a8 8 0 0 1-14 3l-1-4"/></symbol></svg>
-<header><a class="brand" href="./index.html"><img src="brand/mark.svg" width="36" height="36" alt="">Socialworth</a><nav><button id="help" aria-label="How it works" title="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><path d="M9.4 9a2.65 2.65 0 1 1 4.3 2.1c-1.1.9-1.7 1-1.7 2.35M12 16.8h.01"/></svg></button><a hidden class="leader" href="/leaderboard.html"><svg viewBox="0 0 24 24"><path d="M8 20H3V9h5m8 11H8V4h8zm0-8h5v8h-5"/></svg>Leaderboard</a></nav></header>
+<header><a class="brand" href="/"><img src="brand/mark.svg" width="36" height="36" alt="">Socialworth</a><nav><button id="help" aria-label="How it works" title="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><path d="M9.4 9a2.65 2.65 0 1 1 4.3 2.1c-1.1.9-1.7 1-1.7 2.35M12 16.8h.01"/></svg></button><a hidden class="leader" href="/leaderboard.html"><svg viewBox="0 0 24 24"><path d="M8 20H3V9h5m8 11H8V4h8zm0-8h5v8h-5"/></svg>Leaderboard</a></nav></header>
+<div class="homeShell">
+<header class="homeHeader">
+ <a class="homeBrand" href="/"><img src="/brand/mark.svg" alt="" width="38" height="38">Socialworth</a>
+ <nav><a href="#platforms">Platforms</a><a href="https://socialworth-leaderboard.dotingferry32.chatgpt.site/" target="_blank" rel="noopener noreferrer">Leaderboard ↗</a></nav>
+ <div class="livePill" title="Distinct browsers active in the past two minutes"><i></i><span id="liveCount">—</span> <span>live</span></div>
+</header>
+<main class="homeMain">
+ <section class="homeHero">
+  <div class="heroCopy">
+   <div class="homeEyebrow"><span></span> THE SOCIALWORTH STUDIO</div>
+   <h1>What’s your<br><em>social worth?</em></h1>
+   <p>Turn your activity into a cinematic worth card. See the numbers, explore your insights and share your story.</p>
+   <a class="heroCta" href="/?create=x"><img src="/icons/x.svg" alt="">Create X worth card <b aria-hidden="true">↗</b></a>
+   <small>Your social worth is your networth.</small>
+  </div>
+  <div class="heroArt" aria-label="Illustrated preview of a Socialworth X card">
+   <div class="artOrbit orbitOne"></div><div class="artOrbit orbitTwo"></div>
+   <div class="artCard artBack"><div class="artBackLogo">S<span>W</span></div></div>
+   <div class="artCard artFront">
+    <div class="artTop"><img src="/brand/mark.svg" alt=""><span>Socialworth</span><img class="artX" src="/icons/x.svg" alt=""></div>
+    <div class="artGraphic"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="artValue"><small>WORTH CARD · PREVIEW</small><strong>$ —</strong><span>Estimated monthly value</span></div>
+   </div>
+   <div class="artCaption"><span>01 / 02</span><span>Card studio</span></div>
+  </div>
+ </section>
+ <section class="platformSection" id="platforms">
+  <div class="platformHeading"><div><div class="homeEyebrow">SUPPORTED NETWORKS</div><h2>Choose a platform</h2></div><p>Available platforms are ready to create.</p></div>
+  <div id="platformGrid" class="platformGrid"></div>
+ </section>
+</main>
+<footer class="homeFooter"><span>Socialworth</span><span>Worth is an estimate based on available activity.</span></footer>
+</div>
 <main>
 <section id="visitor"><h1 id="handle">Opening card…</h1><p id="about"></p><div id="visitLinks"></div><a class="primary" href="/">Create your own card</a><p id="disclaimer">Creator-shared estimates · Profiles unverified</p></section>
 <section class="setup">
 <h1>Your social worth<br><em>is your networth.</em></h1>
 <p class="introCopy">Turn your social activity into a shareable worth card.</p>
 <form id="lookup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-4-3 2-2a5 5 0 1 1 7 7l-2 2m-5 5-2 2a5 5 0 1 1-7-7l2-2"/></svg><input type="text" inputmode="url" maxlength="3200" id="link" aria-label="Public profile link" autocomplete="off" placeholder="Paste a profile link or @username"><button id="add" aria-label="Add profiles" title="Add profiles">+ <span class="buttonLabel">Add</span></button></form>
-<p class="inputHint">Add profiles from X, GitHub, LinkedIn and more.</p>
+<p class="inputHint">Add an X or GitHub profile to start.</p>
 <p id="message" role="status"></p>
-<dialog id="connectDialog" aria-labelledby="connectTitle"><div class="line"><h2 id="connectTitle">Connect your X</h2><button id="closeConnection" type="button" aria-label="Stop and close">×</button></div><p id="connectProgress" role="status">Open X Analytics, sign in, choose 7D, then share the X tab.</p><section class="connectionMeter" aria-label="Connection progress"><div class="meterLabels"><strong id="connectPercent">0%</strong><span id="connectSteps">0 of 9 tasks</span></div><progress id="connectMeter" value="0" max="9" aria-label="X connection progress"></progress></section><div class="captureActions"><a id="openAnalytics" href="https://analytics.x.com/" target="_blank" rel="noopener noreferrer">Open X Analytics</a><button class="primary" id="shareAnalytics" type="button">Share X tab</button><button id="scrollAnalytics" type="button" hidden>Scroll in preview</button><button class="primary" id="connectionDone" type="button" hidden>Done</button></div><video id="capturePreview" autoplay muted playsinline hidden aria-label="Private preview of your shared tab"></video><p class="connectionPrivacy">Frames and detailed analytics stay on your device. Your X username and estimated worth are added to the public leaderboard automatically. The last capture stays in this browser until you remove the profile. You can stop sharing any time.</p></dialog>
+<dialog id="connectDialog" aria-labelledby="connectTitle"><div class="line"><h2 id="connectTitle">Connect your X</h2><button id="closeConnection" type="button" aria-label="Stop and close">×</button></div><p id="connectProgress" role="status">Open X Analytics, sign in, choose 7D, then share the X tab.</p><section class="connectionMeter" aria-label="Connection progress"><div class="meterLabels"><strong id="connectPercent">0%</strong><span id="connectSteps">0 of 9 tasks</span></div><progress id="connectMeter" value="0" max="9" aria-label="X connection progress"></progress></section><div class="captureActions"><a id="openAnalytics" href="https://analytics.x.com/" target="_blank" rel="noopener noreferrer">Open X Analytics</a><button class="primary" id="shareAnalytics" type="button">Share X tab</button><button id="scrollAnalytics" type="button" hidden>Scroll in preview</button><button class="primary" id="connectionDone" type="button" hidden>Done</button><button id="disconnectX" type="button" hidden>Disconnect X</button></div><video id="capturePreview" autoplay muted playsinline hidden aria-label="Private preview of your shared tab"></video><p class="connectionPrivacy">Frames and detailed analytics stay on your device. Your X username and estimated worth are added to the public leaderboard automatically. Disconnecting removes the local X capture. Existing public leaderboard entries and shared links remain. You can stop sharing any time.</p></dialog>
 <div class="studioTools" aria-label="Card tools"><div class="xConnection" aria-label="Connected X analytics"><button id="connectX" type="button"><img src="icons/x.svg" alt="" width="18" height="18"><span id="connectLabel">Connect X</span><span id="connectCheck" class="connectedCheck" hidden aria-hidden="true">✓</span></button><small id="connectionState" role="status"></small><a id="connectedRankLink" href="https://socialworth-leaderboard.dotingferry32.chatgpt.site/?platform=X#connectedXRankings" target="_blank" rel="noopener noreferrer" aria-label="View X ranking" title="View X ranking" hidden><svg aria-hidden="true"><use href="#i-chart"></use></svg></a></div>
 
 
@@ -48,4 +81,4 @@
 </section></main>
 
 <dialog id="film"><div class="line"><h2 id="progress" role="status">Exporting…</h2><button id="close" aria-label="Close">×</button></div><div id="player"></div><div class="actions" id="ready" hidden><button class="primary" id="save">Download MP4</button><button id="share" aria-expanded="false" aria-controls="shareOptions">Share</button></div><div id="shareOptions" hidden><a id="shareX" target="_blank" rel="noopener noreferrer">Share on X</a><a id="shareLinkedIn" target="_blank" rel="noopener noreferrer">Share on LinkedIn</a><button id="shareNative" hidden>Share video</button><p id="shareHelp">Platform links share your card. Attach the downloaded MP4 to include the video.</p></div><p id="hint">Keep this tab open.</p></dialog>
-<script type="module" src="creator.js"></script></body></html>
+<script type="module">if(document.body.classList.contains("home"))import("./home.js");else import("./creator.js")</script></body></html>

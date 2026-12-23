@@ -5,6 +5,7 @@ import {estimateFreefall} from './freefall-market.js'
 import {drawSocialFrame} from './social-film.js'
 import {drawCinemaCard,cinemaCoordinates} from './cinema-camera.js'
 import {cinematicScore,soundtracks} from './cinematic-score.js'
+import {startPresence} from './presence.js'
 import {toMp4,shareDestinations} from './mp4-export.js'
 import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world} from './world.js'
@@ -430,11 +431,14 @@ function showInsights(){
  $('#insightCoverage').textContent=result.priced+' of '+result.total+' profiles priced'+(result.strongest?' · '+result.strongest+' leads':'')
  $('#insightList').replaceChildren(...result.profiles.map(profile=>{
   const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),metrics=document.createElement('div'),action=document.createElement('p'),source=document.createElement('small')
-  title.textContent=profile.platform+' · @'+profile.handle;desc.textContent=profile.detail;metrics.className='insightMetrics';action.className='insightAction';action.textContent=profile.action
+  const heading=document.createElement('div'),badge=document.createElement('img'),identity=document.createElement('div'),handle=document.createElement('small')
+  heading.className='insightCardHead';badge.src='/icons/'+iconName(profile.platform)+'.svg';badge.alt=''
+  title.textContent=profile.platform;handle.textContent='@'+profile.handle;identity.append(title,handle);heading.append(badge,identity)
+  desc.textContent=profile.detail;metrics.className='insightMetrics';action.className='insightAction';action.textContent=profile.action
   for(const fact of profile.facts.slice(0,6)){
    const box=document.createElement('span'),value=document.createElement('strong'),name=document.createElement('small');value.textContent=fact.value.toLocaleString('en-US');name.textContent=fact.label;box.append(value,name);metrics.append(box)
   }
-  card.append(title,desc,metrics)
+  card.append(heading,desc,metrics)
   if(profile.analysis.length){const derived=document.createElement('p');derived.className='insightDerived';derived.textContent=profile.analysis.join(' · ');card.append(derived)}
   if(profile.topPost){const post=document.createElement('a');post.className='insightPost';post.href=profile.topPost.url;post.target='_blank';post.rel='noopener noreferrer';post.textContent='Top captured post · '+profile.topPost.views.toLocaleString('en-US')+' views';card.append(post)}
   source.className='insightSource';source.textContent=[profile.source,profile.coverage].filter(Boolean).join(' · ')
@@ -556,7 +560,17 @@ connectButton.onclick=()=>{
  connectProgress.textContent=connected?'Your last capture is saved. Share your X analytics tab only when you want fresh numbers.':'Open X Analytics, sign in, choose 7D, then share the X tab.'
  shareAnalytics.disabled=!navigator.mediaDevices?.getDisplayMedia
  if(shareAnalytics.disabled)connectProgress.textContent='Open Socialworth in a desktop browser that supports tab sharing, such as Chrome.'
+ $('#disconnectX').hidden=!connected
+ shareAnalytics.textContent=connected?'Share updated X tab':'Share X tab'
  connectDialog.showModal()
+}
+$('#disconnectX').onclick=()=>{
+ const index=accounts.findIndex(a=>a.n==='X'&&a.scope==='Connected X analytics')
+ if(index<0)return
+ stopBrowserCapture();accounts.splice(index,1)
+ lastLink='';lastKey='';refresh()
+ connectDialog.close()
+ msg.textContent='X disconnected from this browser. Connect again to capture fresh analytics.'
 }
 $('#closeConnection').onclick=()=>connectDialog.close()
 connectDialog.onclose=stopBrowserCapture
@@ -607,7 +621,7 @@ shareAnalytics.onclick=async()=>{
       applyFreefallCapture({version:1,source:'browser',handle:state.handle,week:state.metrics,quarter:null,frames:state.frames,observed:Date.now()})
       setConnectionProgress(connectionTasks)
       connectProgress.textContent='X connected. Your worth card is ready.'
-      shareAnalytics.hidden=true;$('#openAnalytics').hidden=true;connectionDone.hidden=false
+      shareAnalytics.hidden=true;$('#openAnalytics').hidden=true;$('#disconnectX').hidden=true;connectionDone.hidden=false
       connectionDone.focus();return
      }else if(state.range7)connectProgress.textContent='Seven-day view confirmed. Scroll down to impressions, likes, replies and reposts.'
      else connectProgress.textContent='Show your X account overview with all seven daily chart dates visible.'
@@ -1085,16 +1099,7 @@ function cardClick(e){
  }
  flip()
 }
-function pulse(){
- if(document.hidden)return
- try{
- let browser=localStorage.getItem('sw-visitor')
- if(!browser){browser=crypto.randomUUID().replaceAll('-','');localStorage.setItem('sw-visitor',browser)}
- if(globalThis.SOCIALWORTH_STATELESS&&localStorage.getItem('sw-visitor-registered')===browser)return
- fetch('/api/pulse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser})}).then(r=>{if(r.ok&&globalThis.SOCIALWORTH_STATELESS)localStorage.setItem('sw-visitor-registered',browser)}).catch(()=>{})
- }catch{}
-}
-pulse();if(!globalThis.SOCIALWORTH_STATELESS)setInterval(pulse,45000);document.addEventListener('visibilitychange',pulse)
+startPresence()
 
 
 state();if(guest){visualEffects();showShared()}else{
@@ -1104,4 +1109,7 @@ state();if(guest){visualEffects();showShared()}else{
  const hasFreshCapture=location.hash.startsWith('#freefall=');importFreefallCapture()
  if(restored&&!hasFreshCapture)for(const account of accounts)if(account.scope==='Connected X analytics'&&['pending','failed'].includes(account.rankStatus))publishConnectedRank(account)
  const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}
+ const entry=new URLSearchParams(location.search).get('create')
+ if(entry==='x')connectButton.click()
+ else if(entry==='github'){link.placeholder='Paste your GitHub profile link';msg.textContent='Add your GitHub profile to create its worth card.';link.focus()}
 };Promise.all([document.fonts.ready,readyArt]).then(()=>direction&&draw(.48));requestAnimationFrame(preview)

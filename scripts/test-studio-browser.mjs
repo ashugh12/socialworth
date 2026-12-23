@@ -36,7 +36,7 @@ try{
  for(const [width,height,mobile] of [[1440,900,false],[390,844,true]]){
   await evaluate('try{localStorage.clear()}catch{}')
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile})
-  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
+  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?create=studio'})
   await new Promise(ok=>setTimeout(ok,1800))
   const layout=await evaluate(`(()=>{const r=s=>{const b=document.querySelector(s).getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height}};return {width:innerWidth,height:innerHeight,scrollW:document.documentElement.scrollWidth,scrollH:document.documentElement.scrollHeight,card:r('#preview'),tools:r('.studioTools'),gallery:!!document.querySelector('#inspired')}})()`)
   assert.equal(layout.scrollW,layout.width);assert.equal(layout.gallery,false)

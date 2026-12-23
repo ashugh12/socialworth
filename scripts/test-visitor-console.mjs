@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Readable} from 'node:stream'
-import {sessionToken,validSession,handleVisitors,makeAccessKey} from './visitor-console.mjs'
+import {sessionToken,validSession,handleVisitors,makeAccessKey,presenceBuckets,countPresence} from './visitor-console.mjs'
 process.env.VISITOR_CONSOLE_SECRET='test-only-secret'
 const now=Date.now(),token=sessionToken(now)
 assert(validSession(token,now))
@@ -28,4 +28,9 @@ assert.match(personal.body,/Last 7 days/)
 assert.match(login.headers['Set-Cookie'],/Max-Age=2592000/)
 assert.match((await request('/my-analytics')).body,/private access link/)
 assert.equal((await request('/api/pulse','POST',{origin:'https://evil.test'})).statusCode,403)
+assert.equal((await request('/api/presence','POST',{origin:'https://evil.test'})).statusCode,403)
+const buckets=presenceBuckets(120000)
+assert.deepEqual(buckets,['presence/2/','presence/1/'])
+const id='a'.repeat(64),other='b'.repeat(64)
+assert.equal(countPresence([{blobs:[{pathname:buckets[0]+id+'.json'},{pathname:buckets[1]+id+'.json'},{pathname:buckets[1]+other+'.json'},{pathname:'invalid'}]}]),2)
 console.log('Visitor console authorization and session tests passed')

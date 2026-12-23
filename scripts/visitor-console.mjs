@@ -60,6 +60,32 @@ document.querySelector('#full').onclick=()=>document.fullscreenElement?document.
 refresh();setInterval(refresh,60000)
 </script></html>`
 let cached=null
+let liveCache=null
+export function presenceBuckets(now=Date.now()){
+ const minute=Math.floor(now/60000)
+ return [minute,minute-1].map(n=>'presence/'+n+'/')
+}
+export function countPresence(pages){
+ const ids=new Set()
+ for(const page of pages)for(const item of page.blobs||[]){
+  const match=item.pathname.match(/^presence\/\d+\/([a-f0-9]{64})\.json$/)
+  if(match)ids.add(match[1])
+ }
+ return ids.size
+}
+async function liveVisitors(){
+ if(liveCache&&Date.now()-liveCache.at<10000)return liveCache.count
+ const pages=[]
+ for(const prefix of presenceBuckets()){
+  let cursor
+  do{
+   const page=await list({prefix,limit:1000,...(cursor?{cursor}:{})});pages.push(page)
+   cursor=page.hasMore?page.cursor:undefined
+   if(page.hasMore&&!cursor)throw Error('Missing cursor')
+  }while(cursor)
+ }
+ const count=countPresence(pages);liveCache={at:Date.now(),count};return count
+}
 export async function visitorStats(){
  if(cached&&Date.now()-cached.at<60000)return cached.data
  const start=new Date();start.setUTCHours(0,0,0,0)
@@ -75,6 +101,21 @@ export async function visitorStats(){
  const data={total,today,daily};cached={at:Date.now(),data};return data
 }
 export async function handleVisitors(req,res,path){
+ if(path==='/api/live-visitors'){
+  if(req.method!=='GET'){json(res,405,{});return true}
+  res.setHeader('Cache-Control','public, s-maxage=10, stale-while-revalidate=10')
+  json(res,200,{active:await liveVisitors(),window:'2 minutes'});return true
+ }
+ if(path==='/api/presence'){
+  headers(res)
+  if(req.method!=='POST'||req.headers.origin!=='https://'+req.headers.host||!req.headers['content-type']?.startsWith('application/json')){json(res,403,{});return true}
+  let data;try{data=JSON.parse(await body(req))}catch{json(res,400,{});return true}
+  if(typeof data.browser!=='string'||! /^[a-f0-9]{32}$/.test(data.browser)){json(res,400,{});return true}
+  const key=digest(data.browser).toString('hex')
+  try{await put(presenceBuckets()[0]+key+'.json','{}',{access:'private',contentType:'application/json',addRandomSuffix:false,ttlDays:1})}
+  catch(error){if(!/already exists|overwrite|pathname.*exists/i.test(error.message||''))throw error}
+  json(res,200,{ok:true});return true
+ }
  if(!['/api/pulse','/visitor-console','/my-analytics','/api/my-analytics','/api/visitor-console','/api/visitor-access','/api/visitor-logout','/api/visitor-stats'].includes(path))return false
  headers(res)
  const origin='https://'+req.headers.host

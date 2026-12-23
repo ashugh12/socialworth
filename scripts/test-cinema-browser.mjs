@@ -34,7 +34,7 @@ try{
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
  await send('Runtime.enable');await send('Page.enable')
 
- await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
+ await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?create=studio'})
  await new Promise(ok=>setTimeout(ok,1800))
  const shots=await evaluate(`(async()=>{
   const {drawCinemaCard,cameraShot,projectPoint}=await import('/cinema-camera.js')

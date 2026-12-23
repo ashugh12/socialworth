@@ -1,0 +1,53 @@
+import {createServer} from 'node:http'
+import {spawn} from 'node:child_process'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+const root=path.resolve('dist-creator/client'),profile=await fs.mkdtemp(path.join(os.tmpdir(),'sw-studio-'))
+const server=createServer(async(req,res)=>{
+ try{
+  const url=new URL(req.url,'http://localhost')
+  if(url.pathname==='/api/live-visitors'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({active:7}));return}
+  if(url.pathname==='/api/presence'){res.end('{}');return}
+  if(url.pathname==='/api/pulse'){res.end('{"ok":true}');return}
+  if(url.pathname==='/api/card'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({id:'example',n:'GitHub',u:'https://github.com/example',worth:25,scope:'Public API',summary:{}}));return}
+  if(url.pathname.startsWith('/api/')){res.statusCode=404;res.end('{}');return}
+  const file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname))
+  if(!file.startsWith(root+path.sep))throw Error()
+  const ext=path.extname(file)
+  res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.wasm':'application/wasm','.jpg':'image/jpeg','.woff2':'font/woff2'})[ext]||'application/octet-stream')
+  res.end(await fs.readFile(file))
+ }catch{res.statusCode=404;res.end()}
+})
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+const chrome=spawn(process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-gpu','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'})
+let ws
+try{
+ let port
+ for(let i=0;i<100;i++){try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);break}catch{await new Promise(ok=>setTimeout(ok,150))}}
+ if(!port)throw Error('Chrome did not start')
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
+ ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl)
+ await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no})
+ let seq=0;const pending=new Map(),errors=[]
+ ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);if(pending.has(m.id)){const {ok,no}=pending.get(m.id);pending.delete(m.id);m.error?no(Error(m.error.message)):ok(m.result)}}
+ const send=(method,params={})=>new Promise((ok,no)=>{const id=++seq;pending.set(id,{ok,no});ws.send(JSON.stringify({id,method,params}))})
+ const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value}
+ await send('Runtime.enable');await send('Page.enable')
+
+ for(const [width,height,mobile] of [[1440,900,false],[390,844,true]]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile})
+  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
+  await new Promise(ok=>setTimeout(ok,1200))
+  const home=await evaluate(`(()=>({home:document.body.classList.contains('home'),live:document.querySelector('#liveCount').textContent,available:document.querySelectorAll('.platformTile.available').length,masked:document.querySelectorAll('.platformTile.masked').length,cta:document.querySelector('.heroCta').getAttribute('href'),width:document.documentElement.scrollWidth}))()`)
+  assert(home.home&&home.live==='7'&&home.available===2&&home.masked===10&&home.cta==='/?create=x'&&home.width===width)
+  const shot=await send('Page.captureScreenshot',{format:'png'})
+  await fs.writeFile('/private/tmp/socialworth-home-'+width+'.png',Buffer.from(shot.data,'base64'))
+  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?create=x'})
+  await new Promise(ok=>setTimeout(ok,1200))
+  assert(await evaluate("document.querySelector('#connectDialog').open"))
+  console.log('Home',width,home)
+ }
+ assert.deepEqual(errors,[])
+}finally{ws?.close();chrome.kill();server.close();await new Promise(ok=>setTimeout(ok,500));await fs.rm(profile,{recursive:true,force:true,maxRetries:5}).catch(()=>{})}
