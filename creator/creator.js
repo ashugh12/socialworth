@@ -1,7 +1,7 @@
 import {readDraft,writeDraft} from './draft-cache.js'
 import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate,requiredXMetrics,parseXHandle} from './browser-x.js'
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
-import {estimateFreefall} from './freefall-market.js'
+import {estimateFreefall,estimatePublicX} from './x-worth.js'
 import {drawSocialFrame} from './social-film.js'
 import {drawCinemaCard,cinemaCoordinates} from './cinema-camera.js'
 import {cinematicScore,soundtracks} from './cinematic-score.js'
@@ -388,7 +388,7 @@ async function screenshot(m){
  const blob=await res.blob(),page=await readWindow(blob,m)
  if(page.blocked||(!page.xRows?.length&&!(page.audience>0)))return
  const x={...m,a:page.audience,xRows:page.xRows,reachOnly:true,e:0}
- const value=quote(x).raw
+ const sample=xSample(x),value=estimatePublicX(sample)
  if(Number.isFinite(value)){
  m.worth=value;m.scope=x.xRows.length?'Visible X posts':'Audience only'
  const sample=xSample(x)
@@ -428,7 +428,7 @@ function showInsights(){
  const panel=$('#agentInsights'),result=portfolioInsights(accounts)
  panel.hidden=!accounts.length;$('#insightsOpen').hidden=!accounts.length
  if(!accounts.length&&$('#insightsDialog').open)$('#insightsDialog').close()
- $('#insightCoverage').textContent=result.priced+' of '+result.total+' profiles priced'+(result.strongest?' · '+result.strongest+' leads':'')
+ $('#insightCoverage').textContent=result.priced+' of '+result.total+' profiles priced'+(result.strongest?' · '+result.strongest+' leads':'')+(result.priced>1?' · Additional profiles count at 25%, capped at 50% of the leader.':'')
  $('#insightList').replaceChildren(...result.profiles.map(profile=>{
   const card=document.createElement('article'),title=document.createElement('h3'),desc=document.createElement('p'),metrics=document.createElement('div'),action=document.createElement('p'),source=document.createElement('small')
   const heading=document.createElement('div'),badge=document.createElement('img'),identity=document.createElement('div'),handle=document.createElement('small')
@@ -439,6 +439,16 @@ function showInsights(){
    const box=document.createElement('span'),value=document.createElement('strong'),name=document.createElement('small');value.textContent=fact.value.toLocaleString('en-US');name.textContent=fact.label;box.append(value,name);metrics.append(box)
   }
   card.append(heading,desc,metrics)
+  if(profile.calculation){
+   const c=profile.calculation,details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div')
+   details.className='worthMethod';summary.textContent='How worth is calculated'
+   const rows=[['Monthly reach value',money(c.base)],['Engagement adjustment',money(c.premium)],['Estimated monthly value',money(c.total)]]
+   for(const [label,value] of rows){const row=document.createElement('p'),name=document.createElement('span'),amount=document.createElement('strong');name.textContent=label;amount.textContent=value;row.append(name,amount);body.append(row)}
+   const note=document.createElement('small'),source=document.createElement('a')
+   note.textContent='7-day impressions × 30/7, at $8.04 per 1,000. Engagement adds up to 50% based on interactions per impression. Range '+money(c.low)+'–'+money(c.high)+'. This is a sponsorship estimate, not personal net worth. '
+   source.href=c.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='CPM benchmark'
+   note.append(source);body.append(note);details.append(summary,body);card.append(details)
+  }
   if(profile.analysis.length){const derived=document.createElement('p');derived.className='insightDerived';derived.textContent=profile.analysis.join(' · ');card.append(derived)}
   if(profile.topPost){const post=document.createElement('a');post.className='insightPost';post.href=profile.topPost.url;post.target='_blank';post.rel='noopener noreferrer';post.textContent='Top captured post · '+profile.topPost.views.toLocaleString('en-US')+' views';card.append(post)}
   source.className='insightSource';source.textContent=[profile.source,profile.coverage].filter(Boolean).join(' · ')

@@ -1,7 +1,9 @@
+import {xWorthBreakdown,X_CPM_SOURCE} from './x-worth.js'
 const number=value=>Number.isFinite(value)?value.toLocaleString('en-US'):null
 export function portfolioWorth(accounts){
  const values=accounts.map(a=>a.worth).filter(Number.isFinite).sort((a,b)=>b-a)
  if(!values.length)return null
+ // Discount additional platforms to account for possible audience overlap.
  return Math.round((values[0]+Math.min(values[0]*.5,values.slice(1).reduce((sum,v)=>sum+v,0)*.25))*100)/100
 }
 
@@ -36,7 +38,9 @@ export function profileInsight(account){
  else if(!measured)action='Open the public activity view or use an authorized evidence connector.'
  else if(Number.isFinite(s.views)&&Number.isFinite(s.likes)&&s.views>0)action=topPost?'Build your next post around the topic of your highest-viewed captured post.':'Review your most viewed posts and follow up on the topics that sparked replies.'
  else action='Share a useful post and track its public engagement.'
- return {platform:account.n,handle:account.id,source:s.source||account.film?.source||scope,detail,action,facts,analysis,coverage:s.coverage||(xMeasured?'Observed public sample':null),topPost:topPost?{url:topPost.url,views:topPost.views,text:topPost.text?.replace(/https?:\/\/\S+/g,'').trim().slice(0,150)||''}:null}
+ const calculation=account.scope==='Connected X analytics'?xWorthBreakdown(s):null
+ if(calculation)calculation.source=X_CPM_SOURCE
+ return {calculation,platform:account.n,handle:account.id,source:s.source||account.film?.source||scope,detail,action,facts,analysis,coverage:s.coverage||(xMeasured?'Observed public sample':null),topPost:topPost?{url:topPost.url,views:topPost.views,text:topPost.text?.replace(/https?:\/\/\S+/g,'').trim().slice(0,150)||''}:null}
 }
 
 export function portfolioInsights(accounts){

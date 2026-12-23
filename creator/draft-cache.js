@@ -1,3 +1,4 @@
+import {estimateFreefall,estimatePublicX} from './x-worth.js'
 // Private creator drafts are stored only in the current browser. No screen
 // frames, X sign-in state, session tokens, or other credentials are cached.
 export const DRAFT_KEY='socialworth-creator-draft-v1'
@@ -29,17 +30,23 @@ function cleanAccount(value){
  const connected=scope==='Connected X analytics'
  if(connected&&(value.n!=='X'||worth===null||summary.windowDays!==7||!summary.observed||!['impressions','interactions','likes','replies','reposts'].every(k=>Number.isFinite(summary[k]))))return null
  const account={id:value.id,n:value.n,u,worth,scope,summary,film:connected?null:cleanFilm(value.film)}
- if(connected)account.rankStatus=['pending','saved','failed'].includes(value.rankStatus)?value.rankStatus:null
+ if(value.n==='X'&&!connected){account.worth=estimatePublicX(summary)}
+ if(connected){
+  const updated=estimateFreefall(summary)
+  account.worth=updated
+  account.rankStatus=updated!==worth?'pending':['pending','saved','failed'].includes(value.rankStatus)?value.rankStatus:null
+ }
  return account
 }
 export function cleanDraft(value){
  if(!value||value.version!==1||!Array.isArray(value.accounts))return null
- const seen=new Set(),accounts=[]
+ const seen=new Set(),accounts=[];let repriced=false
  for(const raw of value.accounts.slice(0,12)){
   const account=cleanAccount(raw);if(!account||seen.has(account.u.toLowerCase()))continue
+  if(account.worth!==raw.worth)repriced=true
   seen.add(account.u.toLowerCase());accounts.push(account)
  }
- return {version:1,accounts,theme:text(value.theme,120),artworkVersion:bounded(value.artworkVersion,2,2)||2,variation:bounded(value.variation,1e6,0),sessionSeed:bounded(value.sessionSeed,0xffffffff,null),motion:bounded(value.motion,4,3),overlay:bounded(value.overlay,4,0),strength:bounded(value.strength,100,65),shareId:typeof value.shareId==='string'&&/^[a-f0-9]{32}$/.test(value.shareId)?value.shareId:null}
+ return {version:1,accounts,theme:text(value.theme,120),artworkVersion:bounded(value.artworkVersion,2,2)||2,variation:bounded(value.variation,1e6,0),sessionSeed:bounded(value.sessionSeed,0xffffffff,null),motion:bounded(value.motion,4,3),overlay:bounded(value.overlay,4,0),strength:bounded(value.strength,100,65),shareId:!repriced&&typeof value.shareId==='string'&&/^[a-f0-9]{32}$/.test(value.shareId)?value.shareId:null}
 }
 export function readDraft(storage){
  try{const raw=(storage??globalThis.localStorage).getItem(DRAFT_KEY);return raw&&raw.length<=200000?cleanDraft(JSON.parse(raw)):null}catch{return null}

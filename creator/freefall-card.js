@@ -16,7 +16,7 @@ function cleanMetrics(value,days){
 export function freefallAccount(evidence,estimate,now=Date.now()){
  if(evidence?.version!==1||!(/^[a-z0-9_]{1,15}$/i.test(evidence.handle||''))||!Number.isInteger(evidence.frames)||evidence.frames<1||evidence.frames>10||!Number.isFinite(evidence.observed)||evidence.observed>now+60e3||now-evidence.observed>864e5)throw Error('Invalid or expired Freefall capture.')
  const week=cleanMetrics(evidence.week,7),quarter=evidence.quarter?cleanMetrics(evidence.quarter,90):null
- const shot={days:7,impressions:week.impressions,likes:week.likes,replies:week.replies,reposts:week.reposts}
+ const shot={days:7,impressions:week.impressions,interactions:week.interactions,likes:week.likes,replies:week.replies,reposts:week.reposts}
  const worth=estimate(shot)
  if(!Number.isFinite(worth))throw Error('Could not estimate worth.')
  const id=evidence.handle,browser=evidence.source==='browser'

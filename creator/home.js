@@ -40,6 +40,17 @@ studies.forEach(([name],index)=>{
  title.textContent=name;tag.textContent='X · Film study';meta.append(title,tag)
  button.append(poster,meta);button.onclick=()=>playStudy(index);studyGrid.append(button)
 })
+// Embla adds touch and pointer dragging while keeping the gallery usable
+// as a CSS grid if the optional module cannot load.
+const gallery=document.querySelector('.inspirationViewport'),galleryPrev=document.querySelector('#galleryPrev'),galleryNext=document.querySelector('#galleryNext')
+import('./vendor/embla-carousel.js').then(({default:EmblaCarousel})=>{
+ gallery.classList.add('emblaReady')
+ const api=EmblaCarousel(gallery,{align:'start',containScroll:'trimSnaps',duration:25})
+ function update(){galleryPrev.disabled=!api.canScrollPrev();galleryNext.disabled=!api.canScrollNext()}
+ galleryPrev.onclick=()=>api.scrollPrev();galleryNext.onclick=()=>api.scrollNext()
+ api.on('select',update).on('reInit',update);update()
+ document.querySelector('.galleryControls').classList.add('ready')
+}).catch(()=>gallery.classList.remove('emblaReady'))
 document.querySelector('#closeStudy').onclick=()=>dialog.close()
 document.querySelector('#prevStudy').onclick=()=>playStudy(currentStudy-1)
 document.querySelector('#nextStudy').onclick=()=>playStudy(currentStudy+1)
@@ -49,6 +60,17 @@ dialog.addEventListener('keydown',e=>{
  if(e.key==='ArrowRight'){e.preventDefault();playStudy(currentStudy+1)}
 })
 dialog.addEventListener('close',()=>{video.pause();video.removeAttribute('src');video.load()})
+const heroArt=document.querySelector('.heroArt')
+if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches){
+ heroArt.addEventListener('pointermove',event=>{
+  const r=heroArt.getBoundingClientRect()
+  heroArt.style.setProperty('--tilt-y',((event.clientX-r.left)/r.width-.5)*12+'deg')
+  heroArt.style.setProperty('--tilt-x',(.5-(event.clientY-r.top)/r.height)*10+'deg')
+ })
+ heroArt.addEventListener('pointerleave',()=>{
+  heroArt.style.setProperty('--tilt-y','0deg');heroArt.style.setProperty('--tilt-x','0deg')
+ })
+}
 startPresence()
 const live=document.querySelector('#liveCount')
 async function updateLive(){

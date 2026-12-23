@@ -122,3 +122,40 @@ body.studio #insightList .insightMetrics span{background:#eee5d4;border-color:#d
 body.studio #insightList .insightAction{background:#e8def2;border-color:#8c6cb6;color:#42315c}
 body.studio #insightList .insightSource,body.studio .insightCardHead small{color:#6b604d}
 body.guest #visitLinks a{background:#fbf5e8;border-color:#b8aa8c;color:#393326}
+
+/* Film gallery and colour accents inspired by contemporary motion portfolios. */
+.inspirationSection{position:relative}
+.galleryControls{display:none;justify-content:flex-end;gap:7px;margin:-6px 0 10px}
+.galleryControls.ready{display:flex}
+.galleryControls button{width:35px;height:35px;border:1px solid #b9ad93;background:#fff9ec;color:#322d23;border-radius:50%;font-size:19px;transition:background .2s,transform .2s}
+.galleryControls button:hover:not(:disabled){background:#d8cafa;transform:translateY(-2px)}
+.galleryControls button:disabled{opacity:.4;cursor:default}
+.emblaReady{overflow:hidden;padding:7px 0 14px;margin:-7px 0 -14px}
+.emblaReady .inspirationGrid{display:flex;gap:13px;touch-action:pan-y pinch-zoom}
+.emblaReady .studyTile{flex:0 0 calc((100% - 52px)/5);min-width:0}
+.studyTile{position:relative;box-shadow:0 3px 8px #55472b16}
+.studyTile .studyPoster{overflow:hidden}
+.studyPoster b{transition:transform .25s,background .25s}
+.studyTile:hover .studyPoster b,.studyTile:focus-visible .studyPoster b{transform:scale(1.12);background:#dbcaff}
+.platformTile.available:nth-child(2){background:linear-gradient(125deg,#e7ddfb,#fff9eb);border-color:#9a88b6}
+.heroCta{background:#26231f;box-shadow:0 5px 0 #756891}
+.heroCta:hover{box-shadow:0 8px 0 #756891}
+.heroCopy h1 em{color:#624994}
+@media(max-width:900px){.emblaReady .studyTile{flex-basis:calc((100% - 26px)/3)}}
+@media(max-width:480px){.emblaReady .studyTile{flex-basis:calc((100% - 13px)/2)}}
+@media(prefers-reduced-motion:reduce){.galleryControls button,.studyTile,.studyPoster b{transition:none}}
+.worthMethod{margin:12px 0;border:1px solid #b9aa90;border-radius:12px;padding:10px 12px;background:#fff8e9;color:#393326}
+.worthMethod summary{cursor:pointer;font-weight:650}
+.worthMethod p{display:flex;justify-content:space-between;gap:12px;margin:8px 0}
+.worthMethod small{display:block;line-height:1.5}
+.worthMethod a{color:#59428a;text-decoration:underline}
+
+.heroArt .artFront{rotate:y var(--tilt-y,0deg);transition:rotate .32s ease-out}
+.heroArt .artBack{rotate:x var(--tilt-x,0deg);transition:rotate .32s ease-out}
+.homeShell .homeEyebrow span{box-shadow:0 0 0 3px #b8a0e341}
+.platformTile.available,.studyTile{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.platformTile.available:hover,.studyTile:focus-visible{box-shadow:0 7px 18px #55472b30;border-color:#8e76b0}
+body.studio .insightCardHead img{background:#e6d8fa}
+body.studio .worthMethod{background:#fffaf0;border-color:#b8a9c5}
+body.studio .worthMethod summary:focus-visible,.galleryControls button:focus-visible,.studyTile:focus-visible{outline:2px solid #7453a8;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.heroArt .artFront,.heroArt .artBack,.platformTile.available,.studyTile{rotate:none;transition:none}}

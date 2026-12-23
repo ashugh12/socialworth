@@ -1,3 +1,4 @@
+import {estimatePublicX} from './creator/x-worth.js'
 import {portfolioInsights} from './creator/agent-insights.js'
 const DAY=86400000, RETRY=6*3600000
 const supported=['X','GitHub','GitLab','Bluesky','Mastodon','DEV Community','LinkedIn','YouTube','Threads','Reddit','Instagram','TikTok']
@@ -41,7 +42,7 @@ async function measure(profile){
  }
  const sample=xSample(info)
  const summary={audience:info.a??null,posts:sample?.posts??info.metrics?.posts??null,interactions:sample?.hasActions?sample.events:info.events??null,views:sample?.views??null,likes:sample?.likes??null,replies:sample?.replies??null,reposts:sample?.reposts??null,repositoryStars:info.track?.stars??null,activeProjects:info.track?.active??null,windowDays:sample?7:null,activeDays:sample?new Set(info.xRows.map(row=>new Date(row.at).toISOString().slice(0,10))).size:null,coverage:sample?'Visible public sample':null,source:film?.source||scope,observed:Date.now()}
- return {worth:rankMetric(info),scope,summary,film}
+ return {worth:profile.n==='X'?estimatePublicX(sample):rankMetric(info),scope,summary,film}
 }
 function json(value,status=200){
  return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store'}})

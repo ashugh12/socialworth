@@ -147,3 +147,16 @@ The console shows distinct browsers and new browsers today in UTC. A random
 browser ID is hashed before storage. No profile details or IP addresses are
 stored by the counter. The counter is subject to Vercel Blob usage limits.
 Keep the secret out of source control. Rotate it in Vercel to end old sessions.
+
+
+## X valuation methodology
+
+Socialworth estimates monthly sponsorship potential, not personal financial net worth or guaranteed income. Connected X estimates use the last seven days of impressions projected to 30 days. The base uses $8.04 per 1,000 impressions as a proxy for sponsored views, from [Kolect's 2026 CPM benchmark](https://www.kolect.ai/reports/influencer-cpm-benchmarks-2026). The reported X benchmark range is $3.73–$15.82. X's benchmark sample is limited.
+
+Socialworth applies an illustrative engagement adjustment of 1 + min(0.5, engagements / impressions). This adjustment is a product assumption, not a measured market rate. The insights panel shows the components and benchmark range. Public X samples use visible post views and actions when available and remain partial. Missing metrics are left unpriced. Cached connected cards are recalculated from their stored metrics when opened. Previously shared snapshots retain their original values.
+
+Multi-platform cards count the leading estimate in full and add 25% of the rest, capped at 50% of the leading estimate, as an allowance for audience overlap. Other platforms still use their existing heuristic estimates.
+
+## Interface components
+
+The homepage film gallery uses [Embla Carousel](https://www.embla-carousel.com/), version 8.6.0, under the MIT license in `creator/vendor/EMBLA-LICENSE.txt`. The responsive paper surfaces, card tilt and interaction styles are original CSS, informed by [Happy Hues](https://www.happyhues.co/) and the motion examples at [Osmo Supply](https://www.osmo.supply/).
