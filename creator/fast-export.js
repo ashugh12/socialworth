@@ -2,8 +2,9 @@ import {cinematicScore} from './cinematic-score.js'
 import {muxMp4} from './mp4-mux.js'
 
 const FPS=30
+const AUDIO_BITRATE=192000
 async function videoConfig(width,height){
- for(const codec of ['avc1.42001f','avc1.4d001f','avc1.640028']){
+ for(const codec of ['avc1.640028','avc1.4d001f','avc1.42001f']){
   const config={codec,width,height,bitrate:6000000,framerate:FPS,avc:{format:'avc'}}
   try{
    const support=await VideoEncoder.isConfigSupported(config)
@@ -18,7 +19,11 @@ export async function canFastExport({audio=true}={}){
  if(!audio)return true
  if(typeof AudioEncoder!=='function'||typeof AudioData!=='function'||typeof OfflineAudioContext!=='function')return false
  try{
-  const support=await AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:128000})
+  const support=await AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:AUDIO_BITRATE,aac:{format:'aac'}})
+  if(support.supported!==false)return true
+ }catch{}
+ try{
+  const support=await AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:AUDIO_BITRATE})
   return support.supported!==false
  }catch{return false}
 }
@@ -36,7 +41,7 @@ function waitForQueue(encoder,limit=6){
 async function encodeAudio(seconds,score){
  const sampleRate=48000,channels=2
  const context=new OfflineAudioContext(channels,Math.max(1,Math.ceil(sampleRate*seconds)),sampleRate)
- cinematicScore(context,context.destination,seconds,score)
+ if(score)cinematicScore(context,context.destination,seconds,score)
  const rendered=await context.startRendering()
  const chunks=[]
  let description=null,error=null
@@ -48,7 +53,8 @@ async function encodeAudio(seconds,score){
   },
   error:err=>{error=err}
  })
- encoder.configure({codec:'mp4a.40.2',sampleRate,numberOfChannels:channels,bitrate:128000})
+ try{encoder.configure({codec:'mp4a.40.2',sampleRate,numberOfChannels:channels,bitrate:AUDIO_BITRATE,aac:{format:'aac'}})}
+ catch{encoder.configure({codec:'mp4a.40.2',sampleRate,numberOfChannels:channels,bitrate:AUDIO_BITRATE})}
  const frames=rendered.length,step=1024
  for(let offset=0;offset<frames;offset+=step){
   const count=Math.min(step,frames-offset)
@@ -63,7 +69,7 @@ async function encodeAudio(seconds,score){
  encoder.close()
  if(error)throw error
  if(!chunks.length||!description)throw Error('Soundtrack export failed.')
- return {chunks,description,sampleRate,channels}
+ return {chunks,description,sampleRate,channels,bitrate:AUDIO_BITRATE}
 }
 
 export async function exportFilm({canvas,seconds,render,score,signal,onProgress=()=>{}}){
@@ -81,7 +87,7 @@ export async function exportFilm({canvas,seconds,render,score,signal,onProgress=
  })
  encoder.configure(config)
  const frames=Math.max(1,Math.round(seconds*FPS))
- const audioTask=score?encodeAudio(seconds,score):Promise.resolve({chunks:[],description:null,sampleRate:48000,channels:2})
+ const audioTask=encodeAudio(seconds,score)
  try{
   for(let i=0;i<frames;i++){
    if(signal?.aborted)throw new DOMException('Aborted','AbortError')
@@ -100,5 +106,5 @@ export async function exportFilm({canvas,seconds,render,score,signal,onProgress=
  if(videoError)throw videoError
  onProgress(1)
  const audio=await audioTask
- return muxMp4({width:canvas.width,height:canvas.height,video,audio:audio.chunks,videoDescription,audioDescription:audio.description,sampleRate:audio.sampleRate,channels:audio.channels})
+ return muxMp4({width:canvas.width,height:canvas.height,video,audio:audio.chunks,videoDescription,audioDescription:audio.description,sampleRate:audio.sampleRate,channels:audio.channels,audioBitrate:audio.bitrate})
 }

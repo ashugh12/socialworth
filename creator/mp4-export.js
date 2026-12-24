@@ -1,6 +1,5 @@
 export async function toMp4(blob,{signal,onProgress=()=>{}}={}){
  if(signal?.aborted)throw new DOMException('Aborted','AbortError')
- if(blob.type.split(';')[0]==='video/mp4')return blob
  const input=await blob.arrayBuffer()
  if(signal?.aborted)throw new DOMException('Aborted','AbortError')
  return new Promise((resolve,reject)=>{

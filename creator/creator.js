@@ -977,7 +977,7 @@ $('#record').onclick=async()=>{
  let blob=null
  try{
   const {canFastExport,exportFilm}=await import('./fast-export.js')
-  if(await canFastExport({audio:!!score})){
+  if(await canFastExport({audio:true})){
    hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+'Exporting as fast as this device allows.'
    blob=await exportFilm({canvas:out,seconds,render,score,signal:s.controller.signal,onProgress:p=>{if(session===s)progress.textContent='Exporting · '+Math.floor(p*100)+'%'}})
   }
@@ -988,11 +988,9 @@ $('#record').onclick=async()=>{
  if(!blob){
  hint.textContent=(s.wanUnavailable?'Using standard motion. ':'')+'Keep this tab open for '+seconds+' seconds.'
  s.stream=out.captureStream(30)
- if(score){
  try{s.audio=new AudioContext();await s.audio.resume()
  if(session!==s)return
  s.dest=s.audio.createMediaStreamDestination();s.stream.addTrack(s.dest.stream.getAudioTracks()[0])}catch{s.dest=null}
- }
  const formats=s.dest?['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
  const type=formats.find(t=>MediaRecorder.isTypeSupported(t))
  if(!type)throw Error()
@@ -1003,7 +1001,7 @@ $('#record').onclick=async()=>{
  })
  render(0)
  rec.start();const start=performance.now()
- if(s.dest)cinematicScore(s.audio,s.dest,seconds,score)
+ if(s.dest&&score)cinematicScore(s.audio,s.dest,seconds,score)
  function tick(){
  if(session!==s||rec.state!=='recording')return
  const t=Math.min(1,(performance.now()-start)/(seconds*1000))
@@ -1016,11 +1014,9 @@ $('#record').onclick=async()=>{
  if(session!==s)return
  const mime=rec.mimeType.split(';')[0]
  blob=new Blob(parts,{type:mime})
- if(mime!=='video/mp4'){
-  progress.textContent='Finishing MP4…';hint.textContent='Converting on your device.'
-  blob=await toMp4(blob,{signal:s.controller.signal,onProgress:p=>{if(session===s)progress.textContent='Finishing MP4 · '+Math.floor(p*100)+'%'}})
-  if(session!==s)return
- }
+ progress.textContent='Finishing MP4…';hint.textContent='Writing AAC audio for sharing.'
+ blob=await toMp4(blob,{signal:s.controller.signal,onProgress:p=>{if(session===s)progress.textContent='Finishing MP4 · '+Math.floor(p*100)+'%'}})
+ if(session!==s)return
  }
  const file=new File([blob],'Socialworth-'+model.id+'-'+(personalPhoto?'photo':artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+'.mp4',{type:'video/mp4'})
  const video=document.createElement('video');video.src=videoURL=URL.createObjectURL(file);video.playsInline=video.controls=video.loop=true;video.muted=true
