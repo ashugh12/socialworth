@@ -8,6 +8,10 @@
       "destination": "/api/home"
     },
     {
+      "source": "/share",
+      "destination": "/share.html"
+    },
+    {
       "source": "/opengraph-image",
       "destination": "/api/og"
     },
