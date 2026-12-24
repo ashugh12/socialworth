@@ -4,61 +4,12 @@
 <meta charset="utf-8">
 <title>Socialworth share preview</title>
 <style>
-@font-face{font-family:Display;src:url('../web/fonts/bricolage.ttf')}
-@font-face{font-family:SerifArt;src:url('../web/fonts/instrument-italic.ttf')}
-@font-face{font-family:Inter;src:url('../web/inter.woff2')}
-*{box-sizing:border-box}
-html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#f3efe5;color:#24241f}
-body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(ellipse at 78% 28%,#e4e1cf 0,transparent 42%),linear-gradient(120deg,#f9f5eb,#eee9dc)}
-.frame{width:1200px;height:630px;padding:54px 64px 48px;display:grid;grid-template-columns:1.08fr .92fr;align-items:center;gap:28px}
-.brand{display:flex;align-items:center;gap:12px;font:750 28px Display,system-ui;letter-spacing:-1.1px}
-.brand img{width:42px;height:42px;border-radius:12px}
-.eyebrow{margin:34px 0 16px;font:700 13px Inter,system-ui;letter-spacing:.18em;color:#686448;display:flex;align-items:center;gap:10px}
-.eyebrow span{width:24px;height:2px;background:#786b3f}
-h1{margin:0;font:700 68px/.9 Display,system-ui;letter-spacing:-.07em;color:#22221c}
-h1 em{display:block;font:italic 72px/.92 SerifArt,Georgia,serif;letter-spacing:-.05em;color:#594b81}
-p{margin:22px 0 0;max-width:460px;color:#4e4b3f;font-size:22px;line-height:1.4}
-.art{position:relative;height:500px}
-.orbit{position:absolute;border:1px solid #857e6250;border-radius:50%;transform:rotate(-24deg)}
-.orbitOne{inset:70px 40px 90px 20px}
-.orbitTwo{inset:40px 10px 60px -10px;border-style:dashed}
-.card{position:absolute;width:248px;height:394px;border-radius:28px;overflow:hidden;box-shadow:0 28px 44px #453e3450,0 4px 8px #342d3340}
-.back{right:78px;top:62px;background:linear-gradient(145deg,#b9abdd,#6e5d9b 55%,#393050);border:1px solid #8170aa;transform:rotate(13deg);display:grid;place-items:center}
-.back b{font:750 78px Display;letter-spacing:-.13em;color:#e0d6fa80;transform:rotate(-18deg)}
-.back b span{color:#302b51a0}
-.front{left:78px;top:48px;background:linear-gradient(155deg,#342c5a,#544183 40%,#211e37 75%,#181725);border:1px solid #ac9ad6;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:22px;transform:rotate(-10deg)}
-.top{display:flex;align-items:center;gap:8px;font:600 14px Inter,system-ui}
-.top img{width:24px;height:24px;border-radius:7px}
-.top .x{margin-left:auto;width:16px;height:16px;filter:invert(1)}
-.bars{height:168px;display:flex;align-items:center;justify-content:center;gap:8px;transform:rotate(-22deg)}
-.bars i{display:block;width:16px;border-radius:30px;background:linear-gradient(#d8cbff,#977ee8);box-shadow:0 0 16px #bea9ff66}
-.bars i:nth-child(1),.bars i:nth-child(7){height:58px}
-.bars i:nth-child(2),.bars i:nth-child(6){height:96px}
-.bars i:nth-child(3),.bars i:nth-child(5){height:132px}
-.bars i:nth-child(4){height:168px;background:linear-gradient(#e6f694,#a3b968)}
-.value small{display:block;font:600 11px Inter;letter-spacing:.12em;color:#d9c9ff}
-.value strong{display:block;margin-top:6px;font:700 48px/1 Display;letter-spacing:-.05em}
-.value span{display:block;margin-top:6px;font-size:13px;color:#d7c9ef}
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#f3efe5}
+iframe{border:0;width:1200px;height:630px}
 </style>
 </head>
 <body>
-<div class="frame">
- <div>
-  <div class="brand"><img src="../web/brand/mark.svg" alt="">Socialworth</div>
-  <div class="eyebrow"><span></span>THE SOCIALWORTH STUDIO</div>
-  <h1>Your social worth<br><em>is your networth.</em></h1>
-  <p>Turn your activity into a cinematic worth card.</p>
- </div>
- <div class="art">
-  <div class="orbit orbitOne"></div>
-  <div class="orbit orbitTwo"></div>
-  <div class="card back"><b>S<span>W</span></b></div>
-  <div class="card front">
-   <div class="top"><img src="../web/brand/mark.svg" alt=""><span>Socialworth</span><img class="x" src="../web/icons/x.svg" alt=""></div>
-   <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-   <div class="value"><small>WORTH CARD</small><strong>Estimate</strong><span>Monthly sponsorship value</span></div>
-  </div>
- </div>
-</div>
+<!-- Share image source: capture the live homepage at 1200×630 into creator/og.jpg. -->
+<iframe src="/" title="Socialworth homepage"></iframe>
 </body>
 </html>
