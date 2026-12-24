@@ -26,10 +26,12 @@ try{
   for(const [route,expected] of [['/','home'],['/?create=x','studio'],['/enhance','enhance']]){
    await send('Page.navigate',{url:base+route})
    await new Promise(r=>setTimeout(r,1400))
-   const state=await evaluate(`(()=>({mode:document.body.className,width:document.documentElement.scrollWidth,viewport:innerWidth,hero:!!document.querySelector('.heroCopy'),preview:!!document.querySelector('#preview'),enhance:!!document.querySelector('#enhancePreview'),editor:!!document.querySelector('#next-editor'),title:document.title}))()`)
+   const state=await evaluate(`(()=>({mode:document.body.className,width:document.documentElement.scrollWidth,viewport:innerWidth,hero:!!document.querySelector('.heroCopy'),homeVisible:!!document.querySelector('.homeShell')?.getClientRects().length,setupVisible:!!document.querySelector('#lookup')?.getClientRects().length,preview:!!document.querySelector('#preview'),enhance:!!document.querySelector('#enhancePreview'),editor:!!document.querySelector('#next-editor'),title:document.title}))()`)
    assert(state.mode.includes(expected),JSON.stringify({route,state,errors}))
    assert.equal(state.width,state.viewport,JSON.stringify({route,state}))
    assert(state.editor)
+   if(expected==='home')assert(state.homeVisible&&!state.setupVisible,JSON.stringify(state))
+   if(expected==='studio')assert(state.setupVisible&&!state.homeVisible,JSON.stringify(state))
    if(expected==='studio'){
     const dialog=await evaluate(`(()=>{document.querySelector('#browse').click();return document.querySelector('#catalog').open})()`)
     assert(dialog,'Studio catalog should open')
