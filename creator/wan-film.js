@@ -1,7 +1,7 @@
 // The GPU worker generates only artwork. Profile evidence remains in the canvas renderer.
 export async function wanAvailable(){
  try{
-  const response=await fetch('/api/wan/status',{signal:AbortSignal.timeout(3000)})
+  const response=await fetch('/api/wan-status',{signal:AbortSignal.timeout(3000)})
   if(!response.ok)return null
   const status=await response.json()
   return status.ready===true?status:null

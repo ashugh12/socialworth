@@ -22,6 +22,26 @@
     {
       "source": "/enhance/",
       "destination": "/enhance.html"
+    },
+    {
+      "source": "/api/cards/:id",
+      "destination": "/api/cards?id=:id"
+    },
+    {
+      "source": "/api/wan/status",
+      "destination": "/api/wan-status"
+    },
+    {
+      "source": "/api/wan/jobs",
+      "destination": "/api/wan-jobs"
+    },
+    {
+      "source": "/api/agent/analyze",
+      "destination": "/api/agent-analyze"
+    },
+    {
+      "source": "/api/agent/connectors",
+      "destination": "/api/agent-connectors"
     }
   ]
 }

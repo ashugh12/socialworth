@@ -1309,7 +1309,7 @@ function visit(a){
 async function showShared(){
  try{
  if(!/^(?:[a-f0-9]{32}|s[A-Za-z0-9_-]{10,16000})$/.test(cardId))throw Error()
- const r=await fetch('/api/cards/'+cardId)
+ const r=await fetch('/api/cards?id='+encodeURIComponent(cardId))
  if(!r.ok)throw Error()
  const data=await r.json()
  artworkVersion=data.artworkVersion||1;sessionSeed=data.sessionSeed;variation=data.variation;promptBox.value=data.theme

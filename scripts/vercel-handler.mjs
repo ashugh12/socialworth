@@ -25,6 +25,8 @@ export default async function handler(req,res){
    if(page==='my-analytics'||page==='visitor-console')url.pathname='/'+page
   }
   if(url.pathname==='/api/mcp')url.pathname='/mcp'
+  const aliases={'/api/wan-status':'/api/wan/status','/api/wan-jobs':'/api/wan/jobs','/api/agent-analyze':'/api/agent/analyze','/api/agent-connectors':'/api/agent/connectors'}
+  if(aliases[url.pathname])url.pathname=aliases[url.pathname]
   const path=url.pathname
   if(await handleVisitors(req,res,path))return
   if(path==='/api/cards'&&req.method==='POST'){
@@ -36,10 +38,10 @@ export default async function handler(req,res){
    pricedCards.set(id,{at:Date.now(),card})
    return reply(res,200,{id})
   }
-  if(path.startsWith('/api/cards/')&&req.method==='GET'){
-   const id=path.slice('/api/cards/'.length)
-   if(!/^s[A-Za-z0-9_-]{10,16000}$/.test(id))return reply(res,404,{})
-   return reply(res,200,await pricedShare(id,JSON.parse(Buffer.from(id.slice(1),'base64url').toString())),'private,max-age=30')
+  const shareId=path==='/api/cards'&&req.method==='GET'?url.searchParams.get('id')||'':path.startsWith('/api/cards/')&&req.method==='GET'?path.slice('/api/cards/'.length):null
+  if(shareId!==null){
+   if(!/^s[A-Za-z0-9_-]{10,16000}$/.test(shareId))return reply(res,404,{})
+   return reply(res,200,await pricedShare(shareId,JSON.parse(Buffer.from(shareId.slice(1),'base64url').toString())),'private,max-age=30')
   }
   const headers=new Headers()
   for(const [key,value] of Object.entries(req.headers))if(value!=null)headers.set(key,Array.isArray(value)?value.join(','):value)
