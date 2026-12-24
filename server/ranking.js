@@ -31,7 +31,7 @@ function estimatePublicX(sample){
  const impressions=sample.views,interactions=sample.likes+sample.replies+sample.reposts
  const rate=impressions>0?interactions/impressions:0
  const monthly=impressions*30/7
- return Math.round((monthly/1000*8.04*(1+Math.min(.5,rate))+Number.EPSILON)*100)/100
+ return Math.round((monthly/1000*8.04*(1+Math.min(.5,rate))*2.76+Number.EPSILON)*100)/100
 }
 async function measure(profile){
  let info,scope

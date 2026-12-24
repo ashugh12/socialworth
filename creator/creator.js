@@ -460,7 +460,7 @@ function showInsights(){
    const rows=[['Monthly reach value',money(c.base)],['Engagement adjustment',money(c.premium)],['Estimated monthly value',money(c.total)]]
    for(const [label,value] of rows){const row=document.createElement('p'),name=document.createElement('span'),amount=document.createElement('strong');name.textContent=label;amount.textContent=value;row.append(name,amount);body.append(row)}
    const note=document.createElement('small'),source=document.createElement('a')
-   note.textContent='7-day impressions × 30/7, at $8.04 per 1,000. Engagement adds up to 50% based on interactions per impression. Range '+money(c.low)+'–'+money(c.high)+'. This is a sponsorship estimate, not personal net worth. '
+   note.textContent='7-day impressions × 30/7, at $8.04 per 1,000, then × 2.76. Engagement adds up to 50% based on interactions per impression. Range '+money(c.low)+'–'+money(c.high)+'. This is a sponsorship estimate, not personal net worth. '
    source.href=c.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='CPM benchmark'
    note.append(source);body.append(note);details.append(summary,body);card.append(details)
   }

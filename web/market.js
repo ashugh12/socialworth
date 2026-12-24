@@ -2,6 +2,7 @@ const reportLink='https://collabstr.com/2026-influencer-marketing-report'
 const payouts={YouTube:255,Instagram:193,TikTok:186,Twitch:127,Amazon:88,X:76}
 const specialist={'Skilled trades':309,Education:307,Business:295,Entertainment:292,Outdoors:274}
 const medianPayout=154
+const WORTH_FACTOR=2.76
 function inspectContent(documents){
 const groups=categories.map(topic=>({topic,weight:0,hits:0,terms:new Set(),actions:0}))
 let total=0,interactions=0,matched=0
@@ -44,7 +45,7 @@ function quote(x){
 let scan=x.scan||{},topic=scan.topic,base=payouts[x.n]||medianPayout
 if(x.shot){
  const {engagement,events}=shotSummary(x.shot)
- return {raw:base*engagement,base,engagement,actions:events,scan}
+ return {raw:base*engagement*WORTH_FACTOR,base,engagement,actions:events,scan}
 }
 let comparable=specialist[topic]
 let anchor=comparable?base*.75+comparable*.25:base
@@ -75,7 +76,7 @@ if(sample){
  let viewFactor=Math.sqrt((sample.views||0)/sample.posts/10000)
  engagement=Math.min(2.5,sample.hasActions&&sample.views!=null?.7*actionFactor+.3*viewFactor:sample.hasActions?actionFactor:viewFactor)
 }
-let raw=sample?base*audience*engagement*consistency:x.reachOnly?base*audience:anchor*audience*engagement*consistency*relevance
+let raw=(sample?base*audience*engagement*consistency:x.reachOnly?base*audience:anchor*audience*engagement*consistency*relevance)*WORTH_FACTOR
 return {context,weekly,sustained,base,anchor,comparable,topic,scan,actions,active,audience,engagement,consistency,relevance,raw}
 }
 function portfolio(){

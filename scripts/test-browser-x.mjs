@@ -12,7 +12,7 @@ const top=inspectAnalyticsFrame([...overview,...first]);assert.equal(top.range7,
 const scroll=inspectAnalyticsFrame([...base,...first,...second]);assert.equal(scroll.complete,true)
 const state=mergeFrame(mergeFrame({},top,'Fixture'),scroll,'Fixture');assert.equal(state.complete,true)
 const card=freefallAccount({version:1,source:'browser',handle:state.handle,week:state.metrics,frames:state.frames,observed:Date.now()},estimateFreefall)
-assert.equal(card.worth,234.38);assert.equal(card.summary.source,'On-device browser OCR · creator-provided')
+assert.equal(card.worth,646.88);assert.equal(card.summary.source,'On-device browser OCR · creator-provided')
 assert.equal(mergeFrame({},scroll,'Fixture').complete,undefined)
 assert.equal(mergeFrame(state,{...scroll,handle:'Different'},'Fixture').handle,'Fixture')
 assert.equal(mergeFrame(state,{...scroll,rangeOther:true},'Fixture').range7,false)
