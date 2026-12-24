@@ -16,6 +16,20 @@ const reply=(res,status,value,cache='no-store')=>{
  res.setHeader('Cache-Control',cache)
  res.end(JSON.stringify(value))
 }
+async function sendAsset(req,res,file,type,cache){
+ if(!['GET','HEAD'].includes(req.method))return reply(res,405,{})
+ const host=req.headers.host
+ const proto=/^(localhost|127\.0\.0\.1)(:|$)/.test(host)?'http':'https'
+ const response=await fetch(proto+'://'+host+file,{headers:{'User-Agent':'Socialworth share preview'}})
+ if(!response.ok){res.statusCode=404;res.end('missing');return}
+ const buf=Buffer.from(await response.arrayBuffer())
+ res.statusCode=200
+ res.setHeader('Content-Type',type)
+ res.setHeader('Cache-Control',cache)
+ res.setHeader('Content-Length',String(buf.length))
+ if(req.method==='HEAD')return res.end()
+ res.end(buf)
+}
 export default async function handler(req,res){
  try{
   const origin='https://'+req.headers.host
@@ -28,6 +42,8 @@ export default async function handler(req,res){
   const aliases={'/api/wan-status':'/api/wan/status','/api/wan-jobs':'/api/wan/jobs','/api/agent-analyze':'/api/agent/analyze','/api/agent-connectors':'/api/agent/connectors'}
   if(aliases[url.pathname])url.pathname=aliases[url.pathname]
   const path=url.pathname
+  if(path==='/api/home'||path==='/')return sendAsset(req,res,'/home.html','text/html; charset=utf-8','public, max-age=0, must-revalidate')
+  if(path==='/api/og'||path==='/opengraph-image')return sendAsset(req,res,'/og.jpg','image/jpeg','public, max-age=0, must-revalidate')
   if(await handleVisitors(req,res,path))return
   if(path==='/api/cards'&&req.method==='POST'){
    if(req.headers.origin!==origin)return reply(res,403,{})

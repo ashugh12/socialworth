@@ -4,6 +4,14 @@
   "outputDirectory": "dist-creator/client",
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/api/home"
+    },
+    {
+      "source": "/opengraph-image",
+      "destination": "/api/og"
+    },
+    {
       "source": "/mcp",
       "destination": "/api/mcp"
     },
