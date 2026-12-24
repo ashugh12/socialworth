@@ -10,6 +10,8 @@ import {toMp4,shareDestinations} from './mp4-export.js'
 import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world,lexiconReady} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
+import {clearPersonalPhoto,drawPersonalPhoto,faceBias,loadPersonalPhoto,readPersonalPhoto,savePersonalPhoto} from './personal-photo.js'
+import {drawPlatformArtifacts} from './platform-artifacts.js'
 import {wanAvailable,animateInspiration,coverMotion,releaseMotion} from './wan-film.js'
 import {portfolioWorth,portfolioInsights,profileInsight} from './agent-insights.js'
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
@@ -41,6 +43,7 @@ let back=false,model={id:'midnight',worth:1280,scope:'Sample'},style=0,shift=0,d
 const styles=['Ronin','Nova']
 let artworkVersion=2,portraitIndex=0,generated=false
 const generatedImage=new Image();let generatedKey='',makeAvatar=null
+let personalPhoto=null,photoBias=-.12,photoRestore=Promise.resolve()
 const sheets=Array.from({length:7},(_,i)=>({img:new Image(),src:i===6?'art/celebrity-icons.png':i===5?'art/tech-icons.jpg':'art/collection-'+i+'.jpg',loaded:false}))
 function loadSheet(index){
  const sheet=sheets[index]
@@ -208,13 +211,15 @@ function face(c,t,reverse,motion){
  const items=list(),n=items.length,art=assets[style],portrait=portraits[portraitIndex],accent=artworkVersion===2?'#d6cfed':style?'#91dfff':'#ffb388'
  c.save()
  c.fillStyle='#0b090f';c.fillRect(0,0,720,1280)
- if(motion){
+ if(motion&&!personalPhoto?.naturalWidth){
   coverMotion(c,motion,0,0,720,900,reverse?.30:1)
  }else if(artworkVersion===2){
   c.save()
   world(c,direction,t*.45,0,0)
   const sheet=loadSheet(portrait.sheet)
-  if(generated&&generatedImage.naturalWidth){
+  if(personalPhoto?.naturalWidth){
+   drawPersonalPhoto(c,personalPhoto,t,reverse,zoom(t),photoBias)
+  }else if(generated&&generatedImage.naturalWidth){
    c.save();c.globalAlpha=reverse?.26:1
    const z=zoom(t)
    c.translate(360,423);c.scale(z,z);c.translate(-360,-423)
@@ -252,7 +257,8 @@ function face(c,t,reverse,motion){
  c.restore()
  if(assets[2].naturalWidth)c.drawImage(assets[2],50,48,60,60)
  imprint(c,'socialworth',125,80,30,255)
- if(!reverse&&portrait.group==='Tech icons'&&!motion)techEmblems(c,portrait,t)
+ if(!reverse&&!personalPhoto&&!accounts.length&&portrait.group==='Tech icons'&&!motion)techEmblems(c,portrait,t)
+ if(!reverse)drawPlatformArtifacts(c,list().map(a=>a.n),logos,iconName,t,reverse)
  if(!reverse)extras(c,t)
  if(reverse){
   label(c,accounts.length?'Social profiles':'Add your profiles',360,207,65)
@@ -302,7 +308,7 @@ function backdrop(c,t,motion){
  const bg=c.createRadialGradient(360,600,20,360,600,760)
  bg.addColorStop(0,'hsl('+Math.round(direction.h||254)+' 62% 30%)');bg.addColorStop(1,'#050408')
  c.fillStyle=bg;c.fillRect(0,0,720,1280)
- if(motion)coverMotion(c,motion,0,0,720,1280,.42)
+ if(motion&&!personalPhoto?.naturalWidth)coverMotion(c,motion,0,0,720,1280,.42)
  c.save();c.globalAlpha=.42;atmosphere(c,direction,t,0,0);c.restore()
  if(artworkVersion===2){
   const glow=c.createLinearGradient(0,0,720,1280)
@@ -819,10 +825,11 @@ $('#lookup').onsubmit=async e=>{
 
 const readyArt=Promise.allSettled([...assets,...Object.values(logos)].map(img=>img.decode()))
 async function ensureArt(){
- if(artworkVersion===2&&generated&&!generatedImage.naturalWidth){
+ await photoRestore
+ if(artworkVersion===2&&!personalPhoto&&generated&&!generatedImage.naturalWidth){
   generatedImage.src=await avatarFor(promptBox.value.trim().toLowerCase(),seed)
  }
- const required=[artworkVersion===2?(generated?generatedImage:loadSheet(portraits[portraitIndex].sheet)):assets[style],assets[2],...accounts.map(a=>logos[iconName(a.n)])]
+ const required=[artworkVersion===2?(personalPhoto|| (generated?generatedImage:loadSheet(portraits[portraitIndex].sheet))):assets[style],assets[2],...accounts.map(a=>logos[iconName(a.n)])]
  await Promise.all(required.map(async img=>{
  if(img.naturalWidth)return
  try{await img.decode()}catch{img.src=img.src;await img.decode()}
@@ -845,6 +852,44 @@ function xAccount(){return accounts.find(a=>a.n==='X')}
 $('#enhanceX').onclick=()=>{
  const handle=xAccount()?.id
  location.href='/enhance'+(handle?'?handle='+encodeURIComponent(handle):'')
+}
+function photoReady(){
+ const using=!!personalPhoto?.naturalWidth
+ $('#uploadPhoto .buttonLabel').textContent=using?'Replace photo':'Your photo'
+ $('#uploadPhoto').setAttribute('aria-label',using?'Replace your photo':'Upload your photo')
+ $('#uploadPhoto').title=$('#uploadPhoto').getAttribute('aria-label')
+ $('#clearPhoto').hidden=!using
+}
+async function applyPersonalPhoto(image){
+ if(personalPhoto?.dataset?.objectUrl)URL.revokeObjectURL(personalPhoto.dataset.objectUrl)
+ personalPhoto=image
+ photoBias=image?await faceBias(image):-.12
+ photoReady();if(paused&&!session)draw(.48);else restart()
+}
+function restorePersonalPhoto(){
+ photoRestore=(async()=>{
+  const image=await loadPersonalPhoto()
+  if(image)await applyPersonalPhoto(image)
+  else photoReady()
+ })()
+ return photoRestore
+}
+$('#uploadPhoto').onclick=()=>$('#photoFile').click()
+$('#photoFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file)return
+ try{
+  const blob=await readPersonalPhoto(file)
+  await savePersonalPhoto(blob)
+  const url=URL.createObjectURL(blob),image=new Image()
+  image.src=url;await image.decode();image.dataset.objectUrl=url
+  await applyPersonalPhoto(image)
+  msg.textContent='Your photo is on the card. It stays on this device and appears in saved images and videos.'
+ }catch(err){msg.textContent=err.message||'Unable to use this photo.'}
+}
+$('#clearPhoto').onclick=async()=>{
+ await clearPersonalPhoto();await applyPersonalPhoto(null)
+ msg.textContent='The illustrated character is back on the card.'
 }
 $('#saveImage').onclick=async()=>{try{await ensureArt()}catch{msg.textContent='Image unavailable. Please retry.';return}draw(.52);canvas.toBlob(file=>{if(file)download(file,'Socialworth-'+model.id+(back?'-profiles':'-worth')+'.png')})}
 function stop(s){
@@ -873,7 +918,7 @@ $('#record').onclick=async()=>{
   socialStages=await Promise.all(socialAccounts().map(beginSocial))
   if(session!==s)return
  }
- const wan=await checkWan()
+ const wan=personalPhoto?.naturalWidth?null:await checkWan()
  if(wan){
   if(session!==s)return
   progress.textContent='Creating your scene…';hint.textContent='Good things take a moment.'
@@ -953,7 +998,7 @@ $('#record').onclick=async()=>{
   if(session!==s)return
  }
  }
- const file=new File([blob],'Socialworth-'+model.id+'-'+(artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+'.mp4',{type:'video/mp4'})
+ const file=new File([blob],'Socialworth-'+model.id+'-'+(personalPhoto?'photo':artworkVersion===2?portraits[portraitIndex].name.replaceAll(' ','-'):styles[style])+'.mp4',{type:'video/mp4'})
  const video=document.createElement('video');video.src=videoURL=URL.createObjectURL(file);video.playsInline=video.controls=video.loop=true;video.muted=true
  player.replaceChildren(video);video.play().catch(()=>{})
  progress.textContent='Your video is ready'
@@ -1273,7 +1318,7 @@ state();if(guest){visualEffects();showShared()}else{
  if(requestedStyle&&portraits.some(p=>p.name===requestedStyle)){promptBox.value=requestedStyle;artworkVersion=2;variation=0}
  visualEffects()
  if(restored&&accounts.length){refresh();msg.textContent=''}else{direct()}
- selected=portraitIndex;rail();draw(.48)
+ selected=portraitIndex;rail();draw(.48);restorePersonalPhoto()
  const hasFreshCapture=location.hash.startsWith('#freefall=');importFreefallCapture()
  const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}
  const entry=new URLSearchParams(location.search).get('create')

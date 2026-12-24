@@ -161,6 +161,8 @@ body.studio #enhanceDialog button[aria-pressed=true],body.home #enhanceDialog bu
 body.studio #enhanceDialog .primary,body.home #enhanceDialog .primary{border-radius:14px;box-shadow:0 4px 0 #1a1814}
 body.studio .studioTools #enhanceX{background:#292720;color:#fff9eb;border-color:#292720;box-shadow:0 3px 0 #1a1814}
 body.studio .studioTools #enhanceX svg{stroke:#fff9eb}
+body.studio .studioTools #uploadPhoto{background:linear-gradient(180deg,#fffdf6,#f4ead4);border-color:#8a7d5c;box-shadow:0 3px 0 #8d8164}
+body.studio .studioTools #clearPhoto{background:#efe6f8;border-color:#ae9ac8;color:#49356c}
 body.studio #enhanceDialog input,body.home #enhanceDialog input{background:#fffaf0;color:#29271f}
 body.studio #enhanceDialog input[type=range],body.home #enhanceDialog input[type=range]{accent-color:#292720;background:none;padding:0}
 body.studio #enhanceDialog .enhanceHint,body.home #enhanceDialog .enhanceHint,body.studio #enhanceDialog .enhanceDrop span,body.home #enhanceDialog .enhanceDrop span{color:#6b604d}

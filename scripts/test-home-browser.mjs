@@ -73,6 +73,7 @@ try{
   assert.equal(await evaluate("document.querySelector('#connectDialog').open"),false)
   assert.equal(await evaluate("document.querySelector('#link').placeholder"),'Paste your X profile link')
   assert.equal(await evaluate("document.querySelector('#inspiration').value"),'Lionel Messi')
+  assert.equal(await evaluate("!!document.querySelector('#uploadPhoto')&&!!document.querySelector('#photoFile')"),true)
   console.log('Home',width,home)
  }
  assert.deepEqual(errors,[])
