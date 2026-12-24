@@ -21,7 +21,7 @@ body.home .homeShell:before{content:"";position:absolute;inset:0;z-index:-1;poin
 .heroCopy{padding:12px 0}
 .homeEyebrow{font:700 11px/1.4 Inter,system-ui;letter-spacing:.17em;color:#686448;display:flex;align-items:center;gap:9px}
 .homeEyebrow span{width:22px;height:2px;background:#786b3f}
-.heroCopy h1{font:700 clamp(56px,7.4vw,115px)/.94 Display,system-ui;letter-spacing:-.075em;margin:23px 0 22px;color:#22221c}
+.heroCopy h1{font:700 clamp(46px,5.8vw,84px)/.94 Display,system-ui;letter-spacing:-.07em;margin:23px 0 22px;color:#22221c}
 .heroCopy h1 em{font:normal 1.04em/.95 SerifArt,Georgia,serif;letter-spacing:-.06em;color:#594b81}
 .heroCopy p{color:#4e4b3f;font-size:clamp(16px,1.6vw,22px);line-height:1.5;max-width:480px;margin:0 0 25px}
 .heroActions{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
@@ -69,7 +69,7 @@ body.home .homeShell:before{content:"";position:absolute;inset:0;z-index:-1;poin
 @media(max-width:760px){
  .homeShell .homeHeader{padding:15px 0;gap:10px}.homeBrand{font-size:20px}.homeBrand img{width:31px;height:31px}
  .homeHeader nav{gap:10px}.homeHeader nav a,.homeHeader nav button{font-size:12px}.livePill{padding:6px 8px;font-size:11px}
- .homeHero{grid-template-columns:1fr;gap:0;padding:30px 0 20px}.heroCopy h1{font-size:clamp(55px,12vw,86px);margin:14px 0}
+ .homeHero{grid-template-columns:1fr;gap:0;padding:30px 0 20px}.heroCopy h1{font-size:clamp(40px,10.4vw,58px);margin:14px 0}
  .heroCopy p{font-size:16px;margin-bottom:18px}.heroCopy>small{margin-top:12px;max-width:none}
  .heroActions{flex-direction:column;align-items:stretch}
  .heroCta{width:100%;flex:none;height:56px}

@@ -1,4 +1,4 @@
-import {readDraft,writeDraft} from './draft-cache.js'
+import {DRAFT_PRICING,readDraft,writeDraft} from './draft-cache.js'
 import {ocrWords,inspectAnalyticsFrame,mergeFrame,FrameGate,requiredXMetrics,parseXHandle} from './browser-x.js'
 import {decodeFreefall,freefallAccount} from './freefall-card.js'
 import {estimateFreefall,estimatePublicX} from './x-worth.js'
@@ -488,7 +488,7 @@ function showInsights(){
    const rows=[['Monthly reach value',money(c.base)],['Engagement adjustment',money(c.premium)],['Estimated monthly value',money(c.total)]]
    for(const [label,value] of rows){const row=document.createElement('p'),name=document.createElement('span'),amount=document.createElement('strong');name.textContent=label;amount.textContent=value;row.append(name,amount);body.append(row)}
    const note=document.createElement('small'),source=document.createElement('a')
-   note.textContent='7-day impressions × 30/7, at $8.04 per 1,000, then × 2.76. Engagement adds up to 50% based on interactions per impression. Range '+money(c.low)+'–'+money(c.high)+'. This is a sponsorship estimate, not personal net worth. '
+   note.textContent='7-day impressions × 30/7, at $8.04 per 1,000, then × 2.76. Engagement adds up to 50% based on interactions per impression. Range '+money(c.low)+'–'+money(c.high)+'. Your social worth is your networth. '
    source.href=c.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='CPM benchmark'
    note.append(source);body.append(note);details.append(summary,body);card.append(details)
   }
@@ -1228,9 +1228,10 @@ function snapshot(){
  return JSON.stringify({accounts:accounts.map(({id,n,u,worth,scope,summary})=>({id,n,u,worth,scope,...(scope==='Connected X analytics'?{summary}:{})})),theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value)})
 }
 let draftTimer=0
+let draftPricingReady=false
 function saveCreatorDraft(){
  const shareId=lastLink&&lastKey===snapshot()?new URL(lastLink,location.origin).searchParams.get('c'):null
- draftSaved=writeDraft({version:1,accounts,theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value),shareId})
+ draftSaved=writeDraft({version:1,accounts,theme:promptBox.value,artworkVersion,variation,sessionSeed,motion:camera.selectedIndex,overlay:layer.selectedIndex,strength:Number(strength.value),shareId,pricing:draftPricingReady?DRAFT_PRICING:null})
  renderXConnection()
 }
 function scheduleDraft(){
@@ -1242,8 +1243,30 @@ function restoreCreatorDraft(){
  const draft=readDraft();if(!draft)return false
  accounts.push(...draft.accounts);promptBox.value=draft.theme;artworkVersion=draft.artworkVersion;variation=draft.variation;sessionSeed=draft.sessionSeed??sessionSeed
  camera.selectedIndex=draft.motion;layer.selectedIndex=draft.overlay;strength.value=draft.strength
+ draftPricingReady=draft.pricing===DRAFT_PRICING
  if(draft.shareId&&accounts.length){lastLink=location.origin+'/?c='+draft.shareId;lastKey=snapshot()}
  return true
+}
+async function repriceRestoredWorth(){
+ if(draftPricingReady)return
+ const stale=accounts.filter(account=>account.n!=='X')
+ let failed=false
+ await Promise.all(stale.map(async account=>{
+  try{
+   const response=await fetch('/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:account.u}),signal:AbortSignal.timeout(36000)})
+   const next=await response.json()
+   if(!accounts.includes(account)||!next.n)throw Error()
+   if(Number.isFinite(next.worth)||next.worth==null){
+    account.worth=next.worth
+    account.scope=next.scope||account.scope
+    if(next.summary)account.summary={...account.summary,...next.summary}
+   }
+  }catch{failed=true}
+ }))
+ if(failed)return
+ draftPricingReady=true
+ lastLink=null;lastKey=null
+ refresh();saveCreatorDraft()
 }
 function updateShare(){
  if(guest)return
@@ -1337,7 +1360,7 @@ state();if(guest){visualEffects();showShared()}else{
  const requestedStyle=new URLSearchParams(location.search).get('style')
  if(requestedStyle&&portraits.some(p=>p.name===requestedStyle)){promptBox.value=requestedStyle;artworkVersion=2;variation=0}
  visualEffects()
- if(restored&&accounts.length){refresh();msg.textContent=''}else{direct()}
+ if(restored&&accounts.length){refresh();msg.textContent='';repriceRestoredWorth()}else{draftPricingReady=true;direct()}
  selected=portraitIndex;rail();draw(.48);restorePersonalPhoto()
  const hasFreshCapture=location.hash.startsWith('#freefall=');importFreefallCapture()
  const profiles=new URLSearchParams(location.search).get('profiles');if(profiles&&profiles.length<=3200){link.value=profiles;$('#lookup').requestSubmit()}

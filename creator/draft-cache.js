@@ -2,6 +2,7 @@ import {estimateFreefall,estimatePublicX} from './x-worth.js'
 // Private creator drafts are stored only in the current browser. No screen
 // frames, X sign-in state, session tokens, or other credentials are cached.
 export const DRAFT_KEY='socialworth-creator-draft-v1'
+export const DRAFT_PRICING='v3-2.76'
 const hosts={X:['x.com'],GitHub:['github.com'],GitLab:['gitlab.com'],Bluesky:['bsky.app'],Mastodon:['mastodon.social'],'DEV Community':['dev.to'],LinkedIn:['linkedin.com'],YouTube:['youtube.com'],Threads:['threads.com'],Reddit:['reddit.com'],Instagram:['instagram.com'],TikTok:['tiktok.com']}
 const metrics=['impressions','interactions','likes','replies','reposts','profileVisits','bookmarks','shares','audience','verifiedFollowers','engagementRate','posts','views','repositoryStars','activeProjects','contributions7d','activeDays7d','activeDays','windowDays','observed','capturedFrames']
 function text(value,max){return typeof value==='string'?value.slice(0,max):''}
@@ -46,7 +47,8 @@ export function cleanDraft(value){
   if(account.worth!==raw.worth)repriced=true
   seen.add(account.u.toLowerCase());accounts.push(account)
  }
- return {version:1,accounts,theme:text(value.theme,120),artworkVersion:bounded(value.artworkVersion,2,2)||2,variation:bounded(value.variation,1e6,0),sessionSeed:bounded(value.sessionSeed,0xffffffff,null),motion:bounded(value.motion,4,3),overlay:bounded(value.overlay,4,0),strength:bounded(value.strength,100,65),shareId:!repriced&&typeof value.shareId==='string'&&/^[a-f0-9]{32}$/.test(value.shareId)?value.shareId:null}
+ const pricing=value.pricing===DRAFT_PRICING?DRAFT_PRICING:null
+ return {version:1,accounts,theme:text(value.theme,120),artworkVersion:bounded(value.artworkVersion,2,2)||2,variation:bounded(value.variation,1e6,0),sessionSeed:bounded(value.sessionSeed,0xffffffff,null),motion:bounded(value.motion,4,3),overlay:bounded(value.overlay,4,0),strength:bounded(value.strength,100,65),pricing,shareId:pricing&&!repriced&&typeof value.shareId==='string'&&/^[a-f0-9]{32}$/.test(value.shareId)?value.shareId:null}
 }
 export function readDraft(storage){
  try{const raw=(storage??globalThis.localStorage).getItem(DRAFT_KEY);return raw&&raw.length<=200000?cleanDraft(JSON.parse(raw)):null}catch{return null}

@@ -45,6 +45,8 @@ try{
   assert(home.home&&home.live==='7'&&home.available===12&&home.masked===0&&home.cta==='/?create=x'&&home.enhance&&home.width===width)
   assert.equal(await evaluate("document.querySelector('#homeEnhanceX').getAttribute('href')"),'/enhance')
   assert.equal(await evaluate("document.querySelector('.artValue strong').textContent"),'Estimate')
+  assert.equal(await evaluate("document.querySelector('.heroCopy h1').innerText.replace(/\\s+/g,' ').trim()"),'Your social worth is your networth.')
+  assert.match(await evaluate("document.title"),/Your social worth is your networth/)
   assert.match(await evaluate("document.querySelector('meta[property=\"og:image\"]').content"),/\/og\.jpg$/)
   assert.equal((await fetch('http://127.0.0.1:'+server.address().port+'/og.jpg')).ok,true)
   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/enhance'})
