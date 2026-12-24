@@ -11,7 +11,7 @@ import {developerShot} from './tech-film.js'
 import {compose,atmosphere,world,lexiconReady} from './world.js'
 import {portraits,choosePortrait} from './artwork.js'
 import {clearPersonalPhoto,drawPersonalPhoto,faceBias,loadPersonalPhoto,readPersonalPhoto,savePersonalPhoto} from './personal-photo.js'
-import {drawPlatformArtifacts} from './platform-artifacts.js'
+import {drawPlatformArtifacts,drawPlatformFilmMarks} from './platform-artifacts.js'
 import {wanAvailable,animateInspiration,coverMotion,releaseMotion} from './wan-film.js'
 import {portfolioWorth,portfolioInsights,profileInsight} from './agent-insights.js'
 const $=s=>document.querySelector(s), canvas=$('#preview'),ctx=canvas.getContext('2d')
@@ -260,7 +260,6 @@ function face(c,t,reverse,motion){
  if(assets[2].naturalWidth)c.drawImage(assets[2],50,48,60,60)
  imprint(c,'socialworth',125,80,30,255)
  if(!reverse&&!personalPhoto&&!accounts.length&&portrait.group==='Tech icons'&&!motion)techEmblems(c,portrait,t)
- if(!reverse)drawPlatformArtifacts(c,list().map(a=>a.n),logos,iconName,t,reverse)
  if(!reverse)extras(c,t)
  if(reverse){
   label(c,accounts.length?'Social profiles':'Add your profiles',360,207,65)
@@ -288,6 +287,7 @@ function face(c,t,reverse,motion){
   })
 
  }
+ if(accounts.length)drawPlatformArtifacts(c,accounts.map(a=>a.n),logos,iconName,t,reverse)
  c.restore()
 }
 function promoLockup(c,t,shot){
@@ -312,6 +312,7 @@ function draw(t){
  if(spinning&&direction){
   const shot=drawCinemaCard(ctx,t,{texture,paintBackdrop:(c,p)=>backdrop(c,p),paintFace:(c,p,reverse)=>face(c,p,reverse),hue:direction.h||260})
   promoLockup(ctx,t,shot)
+  if(accounts.length)drawPlatformFilmMarks(ctx,accounts.map(a=>a.n),logos,iconName)
   frameState={cinema:shot,side:shot.reverse?-1:1}
   return
  }
@@ -970,6 +971,7 @@ $('#record').onclick=async()=>{
    hue:direction.h||260
   })
   promoLockup(g,Math.max(0,Math.min(1,ct)),shot)
+  if(accounts.length)drawPlatformFilmMarks(g,accounts.map(a=>a.n),logos,iconName)
  }
  const score=$('#sound').checked?{seed,track:musicTrack,cardStart:techData?intro:0,cardSpan:seconds-(techData?intro:0)-socialStages.length*5,socialSpan:socialStages.length*5}:null
  let blob=null
