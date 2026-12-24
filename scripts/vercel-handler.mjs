@@ -1,3 +1,4 @@
+import {sharedPreview,previewHome} from './social-preview.mjs'
 import {handleVisitors} from './visitor-console.mjs'
 import worker,{cleanSnapshot,priceSnapshot} from '../dist-creator/server/index.js'
 
@@ -16,13 +17,14 @@ const reply=(res,status,value,cache='no-store')=>{
  res.setHeader('Cache-Control',cache)
  res.end(JSON.stringify(value))
 }
-async function sendAsset(req,res,file,type,cache){
+async function sendAsset(req,res,file,type,cache,transform){
  if(!['GET','HEAD'].includes(req.method))return reply(res,405,{})
  const host=req.headers.host
  const proto=/^(localhost|127\.0\.0\.1)(:|$)/.test(host)?'http':'https'
  const response=await fetch(proto+'://'+host+file,{headers:{'User-Agent':'Socialworth share preview'}})
  if(!response.ok){res.statusCode=404;res.end('missing');return}
- const buf=Buffer.from(await response.arrayBuffer())
+ const raw=Buffer.from(await response.arrayBuffer())
+ const buf=transform?Buffer.from(transform(raw.toString('utf8'))):raw
  res.statusCode=200
  res.setHeader('Content-Type',type)
  res.setHeader('Cache-Control',cache)
@@ -42,7 +44,21 @@ export default async function handler(req,res){
   const aliases={'/api/wan-status':'/api/wan/status','/api/wan-jobs':'/api/wan/jobs','/api/agent-analyze':'/api/agent/analyze','/api/agent-connectors':'/api/agent/connectors'}
   if(aliases[url.pathname])url.pathname=aliases[url.pathname]
   const path=url.pathname
-  if(path==='/api/home'||path==='/')return sendAsset(req,res,'/home.html','text/html; charset=utf-8','public, max-age=0, must-revalidate')
+  if(path==='/api/home'||path==='/'){
+   const preview=sharedPreview(url.searchParams.get('c'),cleanSnapshot)
+   return sendAsset(req,res,'/home.html','text/html; charset=utf-8',preview?'private, max-age=0, must-revalidate':'public, max-age=0, must-revalidate',preview?html=>previewHome(html,preview):null)
+  }
+  if(path==='/api/og-card'){
+   if(!['GET','HEAD'].includes(req.method))return reply(res,405,{})
+   const preview=sharedPreview(url.searchParams.get('id'),cleanSnapshot)
+   if(!preview)return reply(res,404,{})
+   const {renderCardPreview}=await import('./social-preview.mjs')
+   const png=await renderCardPreview(preview)
+   res.statusCode=200;res.setHeader('Content-Type','image/png')
+   res.setHeader('Cache-Control','public, max-age=3600, s-maxage=86400')
+   res.setHeader('Content-Length',String(png.length))
+   return res.end(req.method==='HEAD'?undefined:png)
+  }
   if(path==='/api/og'||path==='/opengraph-image')return sendAsset(req,res,'/og.jpg','image/jpeg','public, max-age=0, must-revalidate')
   if(await handleVisitors(req,res,path))return
   if(path==='/api/cards'&&req.method==='POST'){

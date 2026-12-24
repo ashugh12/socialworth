@@ -51,5 +51,10 @@
       "source": "/api/agent/connectors",
       "destination": "/api/agent-connectors"
     }
-  ]
+  ],
+  "functions": {
+    "api/*.js": {
+      "includeFiles": "web/fonts/bricolage.ttf"
+    }
+  }
 }

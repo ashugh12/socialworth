@@ -29,4 +29,5 @@ jobs:
           node scripts/test-mp4-mux.mjs
           node scripts/test-visitor-console.mjs
           node scripts/test-creator.mjs
+          node scripts/test-social-preview.mjs
           node scripts/test-ranking.mjs
