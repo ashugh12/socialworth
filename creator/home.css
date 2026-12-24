@@ -205,3 +205,18 @@ body.studio #duration{color:#5d5747}
 body.studio .captureActions a{color:#59428a}
 body.studio #closeConnection{background:#e8e0cf;color:#393326}
 @media(prefers-reduced-motion:reduce){.heroArt .artFront,.heroArt .artBack,.platformTile.available,.studyTile{rotate:none;transition:none}}
+
+html,body{overflow-x:clip}
+.heroCopy{min-width:0}
+.heroCopy p{max-width:34rem}
+.heroActions{width:min(100%,540px)}
+.heroCta{white-space:nowrap}
+.artFront{box-shadow:0 28px 48px #453e3458,0 4px 7px #342d3340,inset 0 1px 0 #ffffff24}
+.artValue{gap:6px}
+.artValue small,.artCaption{letter-spacing:.12em}
+.platformTile{min-height:56px}
+.homeHeader nav a:focus-visible,.homeHeader nav button:focus-visible,.heroCta:focus-visible,.platformTile:focus-visible,.homeNavEnhance:focus-visible,.livePill:focus-visible{outline:2px solid #594b81;outline-offset:3px}
+@media(max-width:760px){
+ .heroActions{width:100%}
+ .heroCta{white-space:normal}
+}
