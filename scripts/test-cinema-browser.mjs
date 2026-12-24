@@ -41,7 +41,7 @@ try{
   const sheet=document.createElement('canvas');sheet.width=1080;sheet.height=320
   const sc=sheet.getContext('2d'),c=document.createElement('canvas'),tex=document.createElement('canvas')
   c.width=720;c.height=1280;tex.width=720;tex.height=1280
-  const g=c.getContext('2d'),times=[.08,.26,.44,.60,.75,.94],names=[]
+  const g=c.getContext('2d'),times=[.10,.32,.50,.66,.82,.96],names=[]
   for(let i=0;i<times.length;i++){
    const t=times[i];names.push(cameraShot(t).name)
    drawCinemaCard(g,t,{texture:tex,hue:265,paintBackdrop:(ctx)=>{ctx.fillStyle='#241747';ctx.fillRect(0,0,720,1280)},paintFace:(ctx,_,back)=>{
@@ -53,7 +53,7 @@ try{
   }
   return {names,png:sheet.toDataURL()}
  })()`)
- assert.deepEqual(shots.names,['Reveal','Track','Turn','Reverse','Detail','Hero'])
+ assert.deepEqual(shots.names,['Portrait','Hold','Turn','Profiles','Hero','Close'])
  await fs.writeFile('/private/tmp/socialworth-cinema-shots.png',Buffer.from(shots.png.split(',')[1],'base64'))
  const music=await evaluate(`(async()=>{
   document.querySelector('#music').click()
@@ -111,7 +111,7 @@ try{
   const v=document.querySelector('#player video');v.pause()
   const sheet=document.createElement('canvas');sheet.width=1080;sheet.height=320
   const ctx=sheet.getContext('2d')
-  for(const [i,p] of [.08,.26,.44,.60,.75,.94].entries()){
+  for(const [i,p] of [.10,.32,.50,.66,.82,.96].entries()){
    await new Promise((ok,no)=>{v.onseeked=ok;v.onerror=no;v.currentTime=v.duration*p})
    ctx.drawImage(v,i*180,0,180,320)
   }

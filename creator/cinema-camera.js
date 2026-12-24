@@ -1,15 +1,15 @@
-// Camera positions are in degrees and canvas pixels. Each cut has its own
-// movement, so the reveal, reverse, detail and closing shots read separately.
+// Continuous promo camera. Each beat eases in and out, and every shot
+// starts where the previous one ended so the card never jumps.
 const shots=[
- {end:.18,name:'Reveal',from:[-38,-12,-6,.78,-34,22],to:[-12,-2,-2,.96,8,0]},
- {end:.35,name:'Track',from:[39,10,5,.82,44,12],to:[72,1,1,.94,-30,-5]},
- {end:.52,name:'Turn',from:[78,-5,2,.91,-20,0],to:[158,2,-2,.91,10,0]},
- {end:.67,name:'Reverse',from:[158,5,-3,.88,18,8],to:[278,-5,3,.91,-15,0]},
- {end:.82,name:'Detail',from:[-18,5,-3,1.30,0,-170],to:[4,1,0,1.48,0,-250],detail:true},
- {end:1,name:'Hero',from:[315,-8,-4,.85,-20,8],to:[360,0,0,.93,0,0]}
+ {end:.24,name:'Portrait',from:[-18,-7,-2,.86,-8,14],to:[-4,-1,0,.95,0,0]},
+ {end:.42,name:'Hold',from:[-4,-1,0,.95,0,0],to:[12,2,1,.96,4,-2]},
+ {end:.60,name:'Turn',from:[12,2,1,.96,4,-2],to:[172,2,-1,.93,0,0]},
+ {end:.74,name:'Profiles',from:[172,2,-1,.93,0,0],to:[198,-2,1,.94,-2,0]},
+ {end:.90,name:'Hero',from:[198,-2,1,.94,-2,0],to:[360,0,0,.95,0,0]},
+ {end:1,name:'Close',from:[360,0,0,.95,0,0],to:[360,0,0,.95,0,0]}
 ]
 const clamp=x=>Math.max(0,Math.min(1,x))
-const smooth=x=>x*x*(3-2*x)
+const smooth=x=>{const t=clamp(x);return t*t*t*(t*(t*6-15)+10)}
 export function cameraShot(time){
  const t=clamp(time),index=shots.findIndex(s=>t<=s.end),shot=shots[index<0?shots.length-1:index]
  const i=index<0?shots.length-1:index,start=i?shots[i-1].end:0
@@ -51,8 +51,8 @@ function fittedScale(shot){
  let scale=shot.scale
  for(let i=0;i<12;i++){
   const pts=[[-360,-640,8],[360,-640,8],[360,640,8],[-360,640,8]].map(p=>projectPoint(p,shot,scale))
-  if(pts.every(([x,y])=>x>=24&&x<=696&&y>=36&&y<=1244))return scale
-  scale*=.965
+  if(pts.every(([x,y])=>x>=28&&x<=692&&y>=36&&y<=1104))return scale
+  scale*=.97
  }
  return scale
 }
@@ -81,26 +81,23 @@ function triangle(c,image,src,dst){
  c.closePath();c.clip();c.transform(a,b,e,d,tx,ty);c.drawImage(image,0,0);c.restore()
 }
 function lightStage(c,shot,hue){
- const p=shot.progress,dir=shot.index%2?1:-1
+ const p=shot.progress
  c.save()
- // Perspective floor and travelling pools of light establish depth.
- const floor=c.createLinearGradient(0,790,0,1280)
- floor.addColorStop(0,'#07071100');floor.addColorStop(.42,'#080a19a0');floor.addColorStop(1,'#03050ce8')
- c.fillStyle=floor;c.fillRect(0,790,720,490)
- c.strokeStyle='hsla('+hue+',75%,75%,.12)';c.lineWidth=1
- for(let i=-8;i<=8;i++){c.beginPath();c.moveTo(360+i*15,815);c.lineTo(360+i*125,1280);c.stroke()}
- for(let i=0;i<9;i++){const y=815+465*(i/8)**2;c.beginPath();c.moveTo(0,y);c.lineTo(720,y);c.stroke()}
- const x=dir>0?-180+1080*p:900-1080*p
- const beam=c.createLinearGradient(x-120,0,x+220,0)
- beam.addColorStop(0,'#b8a5ff00');beam.addColorStop(.5,'hsla('+hue+',90%,78%,.13)');beam.addColorStop(1,'#b8a5ff00')
- c.fillStyle=beam;c.beginPath();c.moveTo(x-95,0);c.lineTo(x+35,0);c.lineTo(x+290,1280);c.lineTo(x-280,1280);c.closePath();c.fill()
- // Particles move at different speeds across the stage during each camera move.
- for(let i=0;i<42;i++){
-  const depth=(i%7+1)/7,travel=(shot.index%2?1:-1)*p*(70+depth*210)
-  const px=((i*173.37+travel)%820+820)%820-50,py=(i*97.31+depth*47)%1240+20
-  const streak=shot.name==='Turn'||shot.name==='Reverse'?depth*11:depth*2
-  c.strokeStyle='hsla('+hue+',80%,82%,'+(.06+depth*.19)+')'
-  c.lineWidth=.6+depth*.8;c.beginPath();c.moveTo(px,py);c.lineTo(px+streak,py-streak*.2);c.stroke()
+ const floor=c.createLinearGradient(0,860,0,1280)
+ floor.addColorStop(0,'#07071100');floor.addColorStop(.5,'#080a1966');floor.addColorStop(1,'#03050cb8')
+ c.fillStyle=floor;c.fillRect(0,860,720,420)
+ const glow=c.createRadialGradient(360,430,40,360,520,520)
+ glow.addColorStop(0,'hsla('+hue+',70%,72%,.16)');glow.addColorStop(1,'#00000000')
+ c.fillStyle=glow;c.fillRect(0,0,720,1280)
+ const x=360+Math.sin((shot.index+p)*Math.PI)*86
+ const beam=c.createLinearGradient(x-160,0,x+160,0)
+ beam.addColorStop(0,'#b8a5ff00');beam.addColorStop(.5,'hsla('+hue+',80%,82%,.08)');beam.addColorStop(1,'#b8a5ff00')
+ c.fillStyle=beam;c.fillRect(x-180,0,360,1280)
+ for(let i=0;i<18;i++){
+  const depth=(i%5+1)/5,travel=p*(18+depth*36)
+  const px=((i*197.3+travel)%780+780)%780-30,py=(i*131.7+depth*53)%1180+40
+  c.fillStyle='hsla('+hue+',70%,86%,'+(.05+depth*.1)+')'
+  c.beginPath();c.arc(px,py,1.1+depth*1.4,0,Math.PI*2);c.fill()
  }
  c.restore()
 }
@@ -113,13 +110,12 @@ export function drawCinemaCard(c,time,{texture,paintFace,paintBackdrop,hue=260})
  painter.clearRect(0,0,720,1280);painter.save()
  painter.beginPath();painter.roundRect(0,0,720,1280,48);painter.clip()
  paintFace(painter,time,reverse)
- // A moving reflection catches the card surface as it passes the light.
- const sweep=-420+1560*shot.progress
- const reflection=painter.createLinearGradient(sweep-180,0,sweep+180,0)
- reflection.addColorStop(0,'#ffffff00');reflection.addColorStop(.38,'#d0e9ff00')
- reflection.addColorStop(.5,'#e8edff1e');reflection.addColorStop(.62,'#d0e9ff00');reflection.addColorStop(1,'#ffffff00')
+ const sweep=-280+1280*shot.progress
+ const reflection=painter.createLinearGradient(sweep-160,0,sweep+160,0)
+ reflection.addColorStop(0,'#ffffff00');reflection.addColorStop(.42,'#d0e9ff00')
+ reflection.addColorStop(.5,'#e8edff14');reflection.addColorStop(.58,'#d0e9ff00');reflection.addColorStop(1,'#ffffff00')
  painter.globalCompositeOperation='screen'
- painter.transform(1,0,-.22,1,140,0);painter.fillStyle=reflection;painter.fillRect(-400,0,1520,1280)
+ painter.transform(1,0,-.18,1,120,0);painter.fillStyle=reflection;painter.fillRect(-400,0,1520,1280)
  painter.restore()
  const project=p=>projectPoint(p,shot,scale)
  const outline=[]
@@ -140,16 +136,8 @@ export function drawCinemaCard(c,time,{texture,paintFace,paintBackdrop,hue=260})
   triangle(c,texture,[src[0],src[1],src[2]],[dst[0],dst[1],dst[2]])
   triangle(c,texture,[src[0],src[2],src[3]],[dst[0],dst[2],dst[3]])
  }
- // A short directional streak marks the edit without obscuring the card.
- const flash=Math.max(0,1-shot.progress/.075)
- if(shot.index&&flash>0){
-  c.save();c.globalCompositeOperation='screen'
-  const streak=c.createLinearGradient(-120,0,840,0)
-  streak.addColorStop(0,'#ffffff00');streak.addColorStop(.46,'hsla('+hue+',95%,83%,'+(flash*.22)+')');streak.addColorStop(1,'#ffffff00')
-  c.fillStyle=streak;c.fillRect(0,0,720,1280);c.restore()
- }
- const vignette=c.createRadialGradient(360,610,300,360,640,825)
- vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#02020b75')
+ const vignette=c.createRadialGradient(360,610,320,360,640,840)
+ vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#02020b5c')
  c.fillStyle=vignette;c.fillRect(0,0,720,1280)
  return {...shot,scale,reverse}
 }

@@ -47,7 +47,7 @@ body.home .homeShell:before{content:"";position:absolute;inset:0;z-index:-1;poin
 .artGraphic{height:45%;position:relative;display:flex;align-items:center;justify-content:center;gap:3%;transform:rotate(-22deg)}
 .artGraphic i{display:block;width:8%;height:35%;border-radius:30px;background:linear-gradient(#d8cbff,#977ee8);box-shadow:0 0 16px #bea9ff66}
 .artGraphic i:nth-child(2),.artGraphic i:nth-child(6){height:57%}.artGraphic i:nth-child(3),.artGraphic i:nth-child(5){height:78%}.artGraphic i:nth-child(4){height:100%;background:linear-gradient(#e6f694,#a3b968)}
-.artValue{display:flex;flex-direction:column;gap:4px}.artValue small{font:600 clamp(8px,.7vw,10px) Inter;letter-spacing:.1em;color:#d9c9ff}.artValue strong{font:700 clamp(35px,5vw,72px)/1 Display;letter-spacing:-.08em}.artValue span{font-size:clamp(8px,.8vw,12px);color:#d7c9ef}
+.artValue{display:flex;flex-direction:column;gap:4px}.artValue small{font:600 clamp(8px,.7vw,10px) Inter;letter-spacing:.1em;color:#d9c9ff}.artValue strong{font:700 clamp(28px,3.6vw,52px)/1 Display;letter-spacing:-.06em}.artValue span{font-size:clamp(8px,.8vw,12px);color:#d7c9ef}
 .artCaption{position:absolute;bottom:2%;left:10%;right:10%;display:flex;justify-content:space-between;color:#68614d;font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase}
 @keyframes cardFloat{0%,100%{transform:translate(-17%,-1%) rotate(-11deg) rotateY(-14deg) rotateX(5deg)}50%{transform:translate(-14%,-4%) rotate(-7deg) rotateY(14deg) rotateX(-3deg)}}
 .platformSection{padding:27px 0 35px;border-top:1px solid #25251e30}

@@ -50,7 +50,7 @@ function loadSheet(index){
  if(!sheet.loaded){
   sheet.img.src=sheet.src
   sheet.loaded=true
-  sheet.img.addEventListener('load',()=>{if(!session)draw(paused?frozen/11000:((performance.now()-clock)%11000)/11000)},{once:true})
+  sheet.img.addEventListener('load',()=>{if(!session)draw(paused?frozen/previewMs():previewTime())},{once:true})
  }
  return sheet.img
 }
@@ -161,6 +161,8 @@ function beginSocial(account){
 
 function cardSeconds(){return accounts.length>6?17:accounts.length>3?14:11}
 function filmSeconds(){return Math.ceil(cardSeconds()+socialSeconds()+(techAccount()?7:0))}
+function previewMs(){return cardSeconds()*1000}
+function previewTime(now=performance.now()){return ((now-clock)%previewMs())/previewMs()}
 function direct(){
  const p=promptBox.value.trim().toLowerCase()
  seed=hash(p+list().map(x=>x.id+x.n).join('/')+variation+sessionSeed)
@@ -288,9 +290,28 @@ function face(c,t,reverse,motion){
  }
  c.restore()
 }
+function promoLockup(c,t,shot){
+ if(shot.reverse)return
+ const open=t<.42,close=t>.86
+ if(!open&&!close)return
+ const fade=open?Math.min(1,t/.07,(.42-t)/.05):Math.min(1,(t-.86)/.05)
+ if(fade<=0)return
+ const handle=accounts.length?'@'+model.id:'Your card'
+ const worth=!accounts.length?'Monthly estimate':model.worth==null?'Worth pending':money(model.worth)+' / month'
+ const platforms=list().map(a=>a.n).slice(0,4).join('  ·  ')
+ c.save();c.globalAlpha=fade
+ c.fillStyle='#08070cf0';c.beginPath();c.roundRect(36,1128,648,112,22);c.fill()
+ c.fillStyle='#d9c9ff';c.font='650 18px Inter,sans-serif';c.textAlign='left';c.textBaseline='middle'
+ c.fillText(handle,58,1162,360)
+ c.fillStyle='#f4efe4';c.font='700 28px Display,sans-serif'
+ c.fillText(worth,58,1196,400)
+ if(platforms){c.fillStyle='#cfc6de';c.font='550 16px Inter,sans-serif';c.textAlign='right';c.fillText(platforms,662,1178,240)}
+ c.restore()
+}
 function draw(t){
  if(spinning&&direction){
   const shot=drawCinemaCard(ctx,t,{texture,paintBackdrop:(c,p)=>backdrop(c,p),paintFace:(c,p,reverse)=>face(c,p,reverse),hue:direction.h||260})
+  promoLockup(ctx,t,shot)
   frameState={cinema:shot,side:shot.reverse?-1:1}
   return
  }
@@ -363,7 +384,7 @@ function updateFlip(){
  canvas.setAttribute('aria-label',!accounts.length?'Add your profile':back?list().map(a=>a.n+' @'+a.id).join(', '):'@'+model.id+' · '+money(model.worth)+' · '+list().length+(list().length===1?' profile':' profiles'))
 }
 function flip(){
- if(spinning){back=frameState?.side<0;spinning=false;paused=true;frozen=4900;state()}
+ if(spinning){back=frameState?.side<0;spinning=false;paused=true;frozen=previewMs()*.5;state()}
  back=!back;updateFlip();draw(.49)
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)canvas.animate([{transform:'rotateY(-88deg)'},{transform:'rotateY(0deg)'}],{duration:260,easing:'ease-out'})
 }
@@ -382,7 +403,7 @@ function tilt(x,y){
  screen.style.setProperty('--lx',(50+40*x)+'%')
  screen.style.setProperty('--ly',(50+40*y)+'%')
  screen.classList.toggle('tilted',!!(x||y))
- if(paused&&!session)draw(frozen/11000)
+ if(paused&&!session)draw(frozen/previewMs())
 }
 screen.onpointermove=e=>{
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -395,9 +416,9 @@ $('#help').onclick=()=>$('#guide').showModal()
 $('#closeGuide').onclick=()=>$('#guide').close()
 $('#guide').onclick=e=>{if(e.target===$('#guide'))e.target.close()}
 
-function restart(){clock=performance.now();frozen=2900;draw(.48)}
+function restart(){clock=performance.now();frozen=previewMs()*.28;draw(.48)}
 function state(){ $('#pause').textContent=paused?'▶':'Ⅱ';$('#pause').setAttribute('aria-label',paused?'Play preview':'Pause preview')}
-$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%11000;paused=!paused;if(!paused){spinning=true;updateFlip();runPreview()}state()}
+$('#pause').onclick=()=>{if(paused)clock=performance.now()-frozen;else frozen=(performance.now()-clock)%previewMs();paused=!paused;if(!paused){spinning=true;updateFlip();runPreview()}state()}
 function load(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.append(s)})}
 let tools
 async function screenshot(m){
@@ -935,19 +956,20 @@ $('#record').onclick=async()=>{
   if(techData&&elapsed<intro){developerShot(g,techData,xAccount,elapsed,logos.github);return}
   const usedIntro=techData?intro:0
   const tCard=Math.max(0,elapsed-usedIntro),socialSpan=socialStages.length*5
-  const cardSpan=seconds-usedIntro-socialSpan,first=socialSpan?cardSpan*.62:cardSpan
+  const cardSpan=seconds-usedIntro-socialSpan,first=socialSpan?cardSpan*.60:cardSpan
   if(socialSpan&&tCard>=first&&tCard<first+socialSpan){
    const pos=(tCard-first)/5,index=Math.min(socialStages.length-1,Math.floor(pos)),stage=socialStages[index]
-   scene(socialCtx,style,Math.min(.62,first/cardSpan),s.motion)
+   scene(socialCtx,style,Math.min(.60,first/cardSpan),s.motion)
    drawSocialFrame(g,socialCard,stage,pos-index,logos[iconName(stage.account.n)])
    return
   }
-  const ct=!socialSpan ? tCard/cardSpan : tCard<first ? .62*tCard/first : .62+.38*(tCard-first-socialSpan)/(cardSpan-first)
-  drawCinemaCard(g,Math.max(0,Math.min(1,ct)),{
+  const ct=!socialSpan ? tCard/cardSpan : tCard<first ? .60*tCard/first : .60+.40*(tCard-first-socialSpan)/(cardSpan-first)
+  const shot=drawCinemaCard(g,Math.max(0,Math.min(1,ct)),{
    texture,paintBackdrop:(c,t)=>backdrop(c,t,s.motion),
    paintFace:(c,t,reverse)=>face(c,t,reverse,s.motion),
    hue:direction.h||260
   })
+  promoLockup(g,Math.max(0,Math.min(1,ct)),shot)
  }
  const score=$('#sound').checked?{seed,track:musicTrack,cardStart:techData?intro:0,cardSpan:seconds-(techData?intro:0)-socialStages.length*5,socialSpan:socialStages.length*5}:null
  let blob=null
@@ -1040,7 +1062,7 @@ let last=0,previewFrame=0
 function preview(now){
  previewFrame=0
  if(document.hidden||session||paused)return
- if(direction&&now-last>40){last=now;draw(((now-clock)%11000)/11000)}
+ if(direction){last=now;draw(previewTime(now))}
  previewFrame=requestAnimationFrame(preview)
 }
 function runPreview(){

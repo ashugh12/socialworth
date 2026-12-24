@@ -91,8 +91,8 @@ export function cinematicScore(audio,destination,seconds,{seed=0,cardStart=0,car
   if(i%16===15){hiss(t,.09,.16,2200,900,-.3);synth(t,310,130,.09,.1,'triangle')}
  }
  // Accent the same cuts used by the camera, including the reveal and close-up.
- const cuts=[0,.18,.35,.52,.67,.82].map(f=>cardStart+f*cardSpan+(f>.62?socialSpan:0))
- if(socialSpan)for(let s=0;s<socialSpan;s+=5)cuts.push(cardStart+.62*cardSpan+s)
+ const cuts=[0,.24,.42,.60,.74,.90].map(f=>cardStart+f*cardSpan+(f>.60?socialSpan:0))
+ if(socialSpan)for(let s=0;s<socialSpan;s+=5)cuts.push(cardStart+.60*cardSpan+s)
  for(const cut of cuts){
   const hit=start+cut
   if(hit>=end-.12)continue
