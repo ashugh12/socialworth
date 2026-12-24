@@ -108,7 +108,7 @@ export async function handleVisitors(req,res,path){
  }
  if(path==='/api/presence'){
   headers(res)
-  if(req.method!=='POST'||req.headers.origin!=='https://'+req.headers.host||!req.headers['content-type']?.startsWith('application/json')){json(res,403,{});return true}
+  if(req.method!=='POST'||req.headers.origin!==((/^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host)?'http://':'https://')+req.headers.host)||!req.headers['content-type']?.startsWith('application/json')){json(res,403,{});return true}
   let data;try{data=JSON.parse(await body(req))}catch{json(res,400,{});return true}
   if(typeof data.browser!=='string'||! /^[a-f0-9]{32}$/.test(data.browser)){json(res,400,{});return true}
   const key=digest(data.browser).toString('hex')
@@ -118,7 +118,7 @@ export async function handleVisitors(req,res,path){
  }
  if(!['/api/pulse','/visitor-console','/my-analytics','/api/my-analytics','/api/visitor-console','/api/visitor-access','/api/visitor-logout','/api/visitor-stats'].includes(path))return false
  headers(res)
- const origin='https://'+req.headers.host
+ const origin=(/^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host)?'http://':'https://')+req.headers.host
  const same=()=>req.headers.origin===origin
  if(path==='/api/pulse'){
   if(req.method!=='POST'||!same()||!req.headers['content-type']?.startsWith('application/json')){json(res,403,{});return true}

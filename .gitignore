@@ -7,3 +7,7 @@ node_modules/
 /.vercel/
 .vercel
 .env*
+
+/.next/
+/public/
+__pycache__/

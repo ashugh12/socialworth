@@ -33,8 +33,8 @@ export function previewHome(html,preview){
 }
 export async function renderCardPreview(preview){
  const {Resvg}=await import('@resvg/resvg-js')
- const {fileURLToPath}=await import('node:url')
- const font=fileURLToPath(new URL('../web/fonts/bricolage.ttf',import.meta.url))
+ const {join}=await import('node:path')
+ const font=join(process.cwd(),'web/fonts/bricolage.ttf')
  const handle=escape(('@'+preview.handle).slice(0,27))
  const value=escape(amount(preview.worth))
  const platforms=escape(preview.platforms.join('  ·  ').slice(0,42))

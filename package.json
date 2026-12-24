@@ -4,9 +4,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-worker.mjs",
-    "build:vercel": "node scripts/build-vercel.mjs",
-    "postinstall": "node scripts/prepare-vercel.mjs"
+    "build": "node scripts/prepare-next.mjs && next build",
+    "build:vercel": "npm run build",
+    "dev": "node scripts/prepare-next.mjs && next dev",
+    "start": "next start"
   },
   "dependencies": {
     "@dicebear/adventurer": "9.4.3",
@@ -16,9 +17,15 @@
     "@ffmpeg/core": "0.12.10",
     "@resvg/resvg-js": "^2.6.2",
     "@vercel/blob": "^3.0.1",
-    "linkedom": "0.18.12"
+    "linkedom": "0.18.15",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "esbuild": "0.25.12"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -34,7 +34,7 @@ async function sendAsset(req,res,file,type,cache,transform){
 }
 export default async function handler(req,res){
  try{
-  const origin='https://'+req.headers.host
+  const origin=(/^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host)?'http://':'https://')+req.headers.host
   const url=new URL(req.url,origin)
   if(url.pathname==='/api'){
    const page=url.searchParams.get('__sw_page')
